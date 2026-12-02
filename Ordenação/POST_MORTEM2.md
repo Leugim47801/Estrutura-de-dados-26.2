@@ -89,7 +89,7 @@ Ferramenta: **Claude (Anthropic)**, em uma única iteração de geração de có
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado (Iteração 1):**
-  > Claude, preciso fazer um trabalho da faculdade da matéria estrutura de dados, o professor disponibilizou um estudo dirigido apresentando um problema em que nos teremos que resolver atraves que um codigo no pyhon, preciso que vc analise o problema e faça um codigo para resolver-lo e tambem que me explica de forma compreensivel como é o problema e como vc conseguiu resolver e tambem fazer alguns pontos como esses  desenvolvimento da estrutura de dados utilizadas, divisão de módulos, descrição das rotinas e funções, complexidades de tempo e espaço, problemas e observações encontrados durante o desenvolvimento, e tambem uma conclusao sobre os resultados obtidos.
+  > Disponibilizarei um estudo dirigido apresentando um problema em que nos teremos que resolver atraves que um codigo no pyhon, preciso que vc analise o problema e faça um codigo para resolver-lo e tambem que me explica de forma compreensivel como é o problema e como vc conseguiu resolver e tambem fazer alguns pontos como esses  desenvolvimento da estrutura de dados utilizadas, divisão de módulos, descrição das rotinas e funções, complexidades de tempo e espaço, problemas e observações encontrados durante o desenvolvimento, e tambem uma conclusao sobre os resultados obtidos.
   > O "problema a ser resolvido" está no PDF que eu te mandei junto com algumas coisas que eu ja havia falado
   >
   > *(anexo: PDF "Tarefa_09_-_Ordenacao.pdf" com a especificação da tarefa)*
