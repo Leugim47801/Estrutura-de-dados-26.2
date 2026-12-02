@@ -76,7 +76,7 @@ Considerando $|V|$ o número de vértices, $|E|$ o número de arestas e $d(v)$ o
   ```
 
 * **Prompt utilizado (Iteração 2 — Revisão e Refinamento):**
-  > "com outra IA fiz esse codigo aq tmb, voce pode comparar com o seu e ver se da pra melhorar em alguma parte e se der mande o codigo com as alterações feitas"
+  > "com outra IA fiz esse codigo aq também, voce poderia comparar com o seu e ver se da pra melhorar em alguma parte e se der mande o codigo com as alterações feitas"
 
 * **Código bruto retornado pela IA (Iteração 2):**
   ```python
@@ -114,7 +114,7 @@ Considerando $|V|$ o número de vértices, $|E|$ o número de arestas e $d(v)$ o
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado:**
-  > "com outra IA fiz esse codigo aq tmb, voce pode comparar com o seu e ver se da pra melhorar em alguma parte e se der mande o codigo com as alterações feitas"
+  > "com outra IA fiz esse codigo aq também, voce poderia comparar com o seu e ver se da pra melhorar em alguma parte e se der mande o codigo com as alterações feitas"
 
 * **Código bruto retornado pela IA (versão inicial de `Hipergrafo`):**
   ```python
@@ -152,7 +152,7 @@ Considerando $|V|$ o número de vértices, $|E|$ o número de arestas e $d(v)$ o
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado:**
-  > "antes do relatorio, cade os testes em codigos"
+  > "faça os teste para verificar os possíveis erros que podem aparecer"
 
 * **Código bruto retornado pela IA (trecho de `dijkstra` e `aceita` antes dos ajustes):**
   ```python
