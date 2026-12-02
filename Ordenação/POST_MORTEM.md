@@ -83,7 +83,7 @@ O projeto é funcional (sem classes). As estruturas usadas são:
 
 ## 4. Post-Mortem do Uso de Inteligência Artificial
 
-Ferramenta: **Claude (Anthropic)**, em uma única iteração de geração de código. Os trechos abaixo são os devolvidos pela IA, **sem nenhuma modificação manual**.
+Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA, com algumas modificações manuais.
 
 ### 4.1. Fase 1 — Geração de runs e chave de ordenação
 
