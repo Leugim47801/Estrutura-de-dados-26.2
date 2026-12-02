@@ -1,4 +1,3 @@
-# Relatório de Análise Crítica e Post-Mortem de IA — Tarefa 10 (MAE014)
 ## 1. Arquitetura e Divisão de Módulos
 
 O projeto foi estruturado de forma modular para separar as representações de armazenamento da lógica de negócio dos grafos, dos algoritmos de busca e dos testes automatizados. Essa divisão garante baixo acoplamento e permite que qualquer algoritmo opere independentemente da estrutura de dados subjacente escolhida para guardar as relações.
