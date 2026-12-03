@@ -1,7 +1,13 @@
 
 ## 1. Arquitetura e Divisão de Módulos
 
-[Descreva como o projeto foi organizado em arquivos/pastas, o papel de cada módulo e as decisões de design adotadas.]
+O projeto está organizado na pasta "Estruturas Hierárquicas", que contém três itens: ABB_SBD, que está vazio; abbsbd.py, que contém a implementação do programa; e POST_MORTEM.md, destinado ao relatório de análise crítica do desenvolvimento.
+
+A implementação foi concentrada no arquivo abbsbd.py, que reúne as classes e funções necessárias para o funcionamento do projeto. Apesar de estarem no mesmo arquivo, as funcionalidades foram organizadas em partes distintas, separando a implementação da Árvore Binária de Busca, o gerenciamento do arquivo de registros e o catálogo de índices do sistema.
+
+Essa organização permite distinguir as responsabilidades de cada componente: a ABB é responsável pelas operações de busca e organização dos dados; o gerenciador de arquivos cuida do armazenamento e da recuperação dos registros; e o catálogo administra os diferentes índices associados aos campos dos registros.
+
+A decisão de manter a implementação em um único arquivo simplificou a integração entre as estruturas e concentrou o desenvolvimento em um local, embora uma divisão em módulos separados pudesse facilitar a manutenção e a expansão do projeto.
 
 ---
 
