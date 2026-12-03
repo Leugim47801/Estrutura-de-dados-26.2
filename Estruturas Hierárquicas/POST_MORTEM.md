@@ -14,10 +14,17 @@ A decisão de manter a implementação em um único arquivo simplificou a integr
 ## 2. Descrição das Estruturas, Rotinas e Complexidade (Tempo e Espaço)
 
 ### 2.1. Estruturas de Dados Implementadas
-* **[Nome da Classe Base]:** [Descrição das responsabilidades e métodos definidos.]
-* **[Nome da Estrutura 1]:** [Descrição do funcionamento interno, nós/ponteiros e operações específicas.]
-* **[Nome da Estrutura 2]:** [Descrição do funcionamento interno, nós/ponteiros e operações específicas.]
-* **[Nome da Estrutura 3]:** [Descrição do funcionamento interno e adaptações de interface.]
+* **Registro**: Representa os dados de uma pessoa, contendo CPF, nome e data de nascimento. Também possui o atributo campo_chave, que define qual campo será utilizado na ordenação da ABB. Os métodos __lt__ e __eq__ permitem comparar registros de acordo com essa chave.
+
+* **NoABB**: Representa cada nó da Árvore Binária de Busca. Armazena um dado e duas referências, uma para o filho à esquerda e outra para o filho à direita.
+
+* **ArvoreBinariaBusca**: Implementa a ABB de forma independente dos nós. Possui métodos para inserção, busca, remoção, cópia e deleção da árvore, além dos percursos em pré-ordem, em ordem, pós-ordem, largura e profundidade. A implementação utiliza operações recursivas para algumas dessas funções e não realiza balanceamento automático.
+
+* **EntradaIndice**: Armazena uma chave de indexação e uma lista com os números das linhas do arquivo associados a ela. Essa estrutura permite que diferentes registros possuam o mesmo valor em determinado campo, sem a necessidade de criar nós separados para cada ocorrência.
+
+* **GerenciadorArquivoSBD**: Responsável pela manipulação do arquivo de registros. Implementa operações de inserção ao final, leitura de uma linha específica, remoção lógica e iteração pelos registros sem carregar o arquivo inteiro na memória.
+
+* **CatalogoIndicesSBD**: Gerencia os índices associados aos diferentes campos dos registros. Mantém uma ABB para cada campo indexado e oferece operações de criação de índices, inserção, busca, remoção e exportação dos registros em ordem.
 
 ### 2.2. Descrição das Rotinas das Aplicações
 * **[Aplicação 1]:** [Como a estrutura de dados foi aplicada e descrição das funções principais.]
