@@ -27,11 +27,17 @@ A decisão de manter a implementação em um único arquivo simplificou a integr
 * **CatalogoIndicesSBD**: Gerencia os índices associados aos diferentes campos dos registros. Mantém uma ABB para cada campo indexado e oferece operações de criação de índices, inserção, busca, remoção e exportação dos registros em ordem.
 
 ### 2.2. Descrição das Rotinas das Aplicações
-* **[Aplicação 1]:** [Como a estrutura de dados foi aplicada e descrição das funções principais.]
-* **[Aplicação 2]:** [Como a estrutura de dados foi aplicada e descrição das funções principais.]
-* **[Aplicação 3]:** [Como a estrutura de dados foi aplicada e descrição das funções principais.]
+* **Sistema de Indexação em SBD**: A ABB é utilizada como estrutura de indexação de um arquivo de registros em formato TXT ou CSV. O GerenciadorArquivoSBD realiza a leitura e a escrita dos dados, enquanto o CatalogoIndicesSBD mantém as árvores responsáveis pela organização das chaves.
+
+Na inserção, o registro é acrescentado ao final do arquivo e sua chave é adicionada aos índices existentes, juntamente com o número da linha correspondente. Na busca, primeiro é consultada a ABB; caso a chave seja encontrada, o número da linha é utilizado para recuperar diretamente o registro no arquivo por meio de seek().
+
+A remoção é realizada de forma lógica: a linha correspondente é preenchida com espaços, sem deslocar os registros seguintes, e sua referência é retirada dos índices. Para campos com valores repetidos, a classe EntradaIndice mantém todas as linhas associadas à mesma chave.
+
+Por fim, a exportação ordenada utiliza o percurso em ordem da ABB, recuperando os registros correspondentes e gravando-os em um novo arquivo.
 
 ### 2.3. Tabela de Complexidade Assintótica (Tempo e Espaço)
+
+Considere n como a quantidade de nós da ABB, h como sua altura, k como a quantidade de registros associados a uma chave e N como a quantidade de registros no arquivo. Como a árvore não possui balanceamento automático, sua altura pode variar de aproximadamente log(n) até n.
 
 | Estrutura / Operação | Complexidade de Tempo (Melhor / Pior Caso) | Complexidade de Espaço Auxiliar | Observações |
 | :--- | :---: | :---: | :--- |
