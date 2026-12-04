@@ -39,12 +39,26 @@ Por fim, a exportação ordenada utiliza o percurso em ordem da ABB, recuperando
 
 Considere n como a quantidade de nós da ABB, h como sua altura, k como a quantidade de registros associados a uma chave e N como a quantidade de registros no arquivo. Como a árvore não possui balanceamento automático, sua altura pode variar de aproximadamente log(n) até n.
 
-| Estrutura / Operação | Complexidade de Tempo (Melhor / Pior Caso) | Complexidade de Espaço Auxiliar | Observações |
-| :--- | :---: | :---: | :--- |
-| `[Operação 1]` | $O(\dots)$ | $O(\dots)$ | [Breve justificativa] |
-| `[Operação 2]` | $O(\dots)$ | $O(\dots)$ | [Breve justificativa] |
-| `[Operação 3]` | $O(\dots)$ | $O(\dots)$ | [Breve justificativa] |
-| `[Operação 4]` | $O(\dots)$ | $O(\dots)$ | [Breve justificativa] |
+| Estrutura / Operação              | Complexidade de Tempo (Melhor / Pior Caso) | Complexidade de Espaço Auxiliar | Observações                                                                                                                             |
+| --------------------------------- | ------------------------------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `Busca na ABB`                    | $O(1) / O(N)$                              | $O(1)$                          | No melhor caso, a chave está na raiz; no pior, a árvore está degenerada.                                                                |
+| `Inserção na ABB`                 | $O(1) / O(N)$                              | $O(h)$                          | Percorre a árvore até encontrar a posição de inserção. A implementação recursiva utiliza espaço proporcional à altura $h$.              |
+| `Remoção na ABB`                  | $O(1) / O(N)$                              | $O(h)$                          | Depende da busca pelo nó e de seu caso de remoção. A implementação é recursiva.                                                         |
+| `Percursos em profundidade`       | $O(N) / O(N)$                              | $O(h)$                          | Cada nó é visitado uma vez. O espaço auxiliar depende da altura da árvore.                                                              |
+| `Percurso em largura (BFS)`       | $O(N) / O(N)$                              | $O(N)$                          | Cada nó é visitado uma vez; utiliza uma fila que pode armazenar vários nós simultaneamente.                                             |
+| `Cópia da ABB`                    | $O(N) / O(N)$                              | $O(N)$                          | Todos os nós são percorridos e recriados na árvore copiada.                                                                             |
+| `Inserção no arquivo`             | $O(1) / O(1)$                              | $O(1)$                          | Utiliza append para adicionar o registro ao final do arquivo, considerando registros de tamanho fixo.                                   |
+| `Leitura de uma linha do arquivo` | $O(1) / O(1)$                              | $O(1)$                          | Utiliza acesso direto à posição correspondente, por meio de `seek`, considerando tamanho fixo dos registros.                            |
+| `Remoção lógica de uma linha`     | $O(1) / O(1)$                              | $O(1)$                          | A linha é sobrescrita com espaços, sem deslocar os registros seguintes.                                                                 |
+| `Criação de índice`               | $O(N \log N) / O(N^2)$                     | $O(N)$                          | Insere os registros na ABB. O pior caso ocorre quando a árvore fica degenerada.                                                         |
+| `Busca por índice`                | $O(1+k) / O(N+k)$                          | $O(k)$                          | Busca a chave na ABB e recupera as $k$ linhas associadas a ela.                                                                         |
+| `Exportação ordenada`             | $O(N) / O(N)$                              | $O(N)$                          | Percorre a ABB em ordem e recupera os registros correspondentes no arquivo. O percurso em ordem materializa uma lista com os elementos. |
+
+**Observações:**
+
+- $N$ representa o número de nós ou registros, $h$ representa a altura da ABB e $k$ representa a quantidade de linhas associadas a uma chave.
+- A ABB implementada não é balanceada. Por isso, operações como busca, inserção e remoção podem chegar a $O(N)$ no pior caso.
+- As complexidades de acesso ao arquivo consideram o modelo teórico em que `seek` e a leitura de um registro de tamanho fixo têm custo constante. Na prática, o tempo de I/O depende do armazenamento utilizado.
 
 ---
 
