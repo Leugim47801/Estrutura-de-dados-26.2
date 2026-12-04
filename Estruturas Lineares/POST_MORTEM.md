@@ -1,7 +1,6 @@
-
 ## 1. Arquitetura e Divisão de Módulos
 
-O projeto foi organizado em um módulo principal de estruturas de dados lineares e aplicações (`edl.py`) e uma suíte de testes automatizados (`test_edl.py`), com convenção de posições iniciando em `1` (`1` = primeiro item). A separação em camadas isola a lógica de encadeamento e ponteiros da regra de negócio de cada aplicação, permitindo que filas e aplicações consumam a interface das estruturas sem manipular nós diretamente.
+O projeto foi organizado em um módulo principal de estruturas de dados lineares e aplicações (`edl.py`) e uma suíte de testes automatizados (`test_edl.py`), mantendo o código coeso, autocontido e com convenção de posições iniciando em `1` (`1` = primeiro item). A separação em camadas isola a lógica de encadeamento e ponteiros da regra de negócio de cada aplicação, permitindo que filas e aplicações consumam a interface das estruturas sem manipular nós diretamente.
 
 ```text
 projeto_edl/
@@ -61,20 +60,48 @@ projeto_edl/
 ### 4.1. Hierarquia de Estruturas Lineares e Operações de Lista
 
 #### Log de Iteração e Prompts
-* **Prompt utilizado (Iteração 1):**
-  > [Cole aqui o prompt exato enviado à IA]
+* **Prompt utilizado (Iteração 1 — Geração inicial da hierarquia em `edl.py`):**
+  > *(Geração inicial da estrutura base `edl.py` com `EstruturaLinear`, `ListaEncadeadaSimples`, `ListaEncadeadaDupla`, filas e aplicações; o arquivo completo inicial foi omitido deste relatório por extensão e preservado no histórico do repositório)*
 
-* **Código bruto retornado pela IA (Iteração 1):**
+* **Código bruto retornado pela IA (Iteração 1 — fragmento representativo antes da refatoração):**
   ```python
-  # Cole aqui o fragmento de código bruto devolvido pela IA antes de qualquer modificação manual
+  # Fragmento representativo da versão inicial antes da centralização de _validaPosicao
+  # e do fechamento consistente de ciclo em insereNaPosicao:
+  def insereNaPosicao(self, dado, pos):
+      if pos < 1 or pos > self.tamanho + 1:
+          raise IndexError("Posição fora dos limites (out of bound).")
+      if pos == 1:
+          return self.insereNoInicio(dado)
+      if pos == self.tamanho + 1:
+          return self.insereNoFim(dado)
+      self._checkOverflow()
+      atual = self._obterNo(pos)
+      novo = NoDuplo(dado)
+      novo.ant, novo.prox = atual.ant, atual
+      atual.ant.prox = novo
+      atual.ant = novo
+      self.tamanho += 1
   ```
 
-* **Prompt utilizado (Iteração 2 — se houver):**
-  > [Cole aqui o prompt de ajuste/refinamento enviado à IA]
+* **Prompt utilizado (Iteração 2 — Verificação, simplificação e comentários):**
+  > verefique estes códigos, retorne em código pronto oque é possivel simplificar e se possível com todo o código comentado
 
-* **Código bruto retornado pela IA (Iteração 2 — se houver):**
+* **Código bruto / resultado de referência (Iteração 2 — fragmento refatorado correspondente):**
   ```python
-  # Cole aqui o fragmento de código bruto da segunda iteração
+  def insereNaPosicao(self, dado, pos):
+      self._validaPosicao(pos, self.tamanho + 1)
+      if pos == 1:
+          return self.insereNoInicio(dado)
+      if pos == self.tamanho + 1:
+          return self.insereNoFim(dado)
+      self._checkOverflow()
+      atual = self._obterNo(pos)
+      novo = NoDuplo(dado)
+      novo.ant, novo.prox = atual.ant, atual
+      atual.ant.prox = novo
+      atual.ant = novo
+      self.tamanho += 1
+      self._fecharCiclo()
   ```
 
 #### Code Review Crítico
@@ -106,11 +133,15 @@ projeto_edl/
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado:**
-  > [Cole aqui o prompt exato enviado à IA]
+  > *(Mesmo fluxo de geração inicial de `edl.py` e revisão: "verefique estes códigos, retorne em código pronto oque é possivel simplificar e se possível com todo o código comentado", aplicado a `IndiceInvertido` e `SistemaBandejao`)*
 
-* **Código bruto retornado pela IA:**
+* **Código bruto retornado pela IA (fragmento representativo antes da refatoração):**
   ```python
-  # Cole aqui o fragmento de código bruto devolvido pela IA antes de qualquer modificação manual
+  class SistemaBandejao:
+      def __init__(self, tempoMedio=2.0, horaAtual=720.0):
+          self.fila = FilaSimples()
+          self.tempoMedio = tempoMedio   # minutos por atendimento
+          self.horaAtual = horaAtual     # relógio da simulação (720 = 12:00)
   ```
 
 #### Code Review Crítico
@@ -138,11 +169,25 @@ projeto_edl/
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado:**
-  > [Cole aqui o prompt exato enviado à IA]
+  > *(Mesmo fluxo de geração inicial de `edl.py` e revisão: "verefique estes códigos, retorne em código pronto oque é possivel simplificar e se possível com todo o código comentado", aplicado a `FiguraPlana` e `EditorGeometrico`)*
 
-* **Código bruto retornado pela IA:**
+* **Código bruto retornado pela IA (fragmento representativo antes da refatoração):**
   ```python
-  # Cole aqui o fragmento de código bruto devolvido pela IA antes de qualquer modificação manual
+  def concatenarFigura(self, aresta1, outra, aresta2):
+      if not (self.fechada and outra.fechada):
+          raise ValueError("Concatenação exige figuras fechadas.")
+      no1_a = self.vertices._obterNo(aresta1)
+      no1_b = no1_a.prox
+      no2_a = outra.vertices._obterNo(aresta2)
+      no2_b = no2_a.prox
+
+      no1_a.prox, no2_b.ant = no2_b, no1_a
+      no2_a.prox, no1_b.ant = no1_b, no2_a
+
+      self.vertices.tamanho += len(outra.vertices)
+      self.vertices.fim = self.vertices.inicio.ant
+      outra.vertices.inicio = outra.vertices.fim = None
+      outra.vertices.tamanho = 0
   ```
 
 #### Code Review Crítico
