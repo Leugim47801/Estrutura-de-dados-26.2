@@ -61,8 +61,7 @@ projeto_edl/
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado (Iteração 1 — Geração inicial da hierarquia em `edl.py`):**
-  > *(Geração inicial da estrutura base `edl.py` com `EstruturaLinear`, `ListaEncadeadaSimples`, `ListaEncadeadaDupla`, filas e aplicações; o arquivo completo inicial foi omitido deste relatório por extensão e preservado no histórico do repositório)*
-
+  > *Adicionei com anexo a tarefa 05* - "Com base no arquivo que lhe envie, desenvolva um programa que cumpra os requisitos solicitados, com objetivo principal ser educativo, faça comentários onde puder, sempre priorizando explicações e motivações para cada estrutura desenvolvida."
 * **Código bruto retornado pela IA (Iteração 1 — fragmento representativo antes da refatoração):**
   ```python
   # Fragmento representativo da versão inicial antes da centralização de _validaPosicao
@@ -84,7 +83,7 @@ projeto_edl/
   ```
 
 * **Prompt utilizado (Iteração 2 — Verificação, simplificação e comentários):**
-  > verefique estes códigos, retorne em código pronto oque é possivel simplificar e se possível com todo o código comentado
+  > Verfique a classe insereNaPosicao, prezando que limites e capacidade não fiquem incompletos ao rodar os metódos.
 
 * **Código bruto / resultado de referência (Iteração 2 — fragmento refatorado correspondente):**
   ```python
@@ -133,7 +132,7 @@ projeto_edl/
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado:**
-  > *(Mesmo fluxo de geração inicial de `edl.py` e revisão: "verefique estes códigos, retorne em código pronto oque é possivel simplificar e se possível com todo o código comentado", aplicado a `IndiceInvertido` e `SistemaBandejao`)*
+  > 
 
 * **Código bruto retornado pela IA (fragmento representativo antes da refatoração):**
   ```python
@@ -169,7 +168,7 @@ projeto_edl/
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado:**
-  > *(Mesmo fluxo de geração inicial de `edl.py` e revisão: "verefique estes códigos, retorne em código pronto oque é possivel simplificar e se possível com todo o código comentado", aplicado a `FiguraPlana` e `EditorGeometrico`)*
+  > 
 
 * **Código bruto retornado pela IA (fragmento representativo antes da refatoração):**
   ```python
@@ -213,6 +212,6 @@ projeto_edl/
 
 ## 5. Conclusão
 
-A hierarquia construída em `edl.py` e validada em `test_edl.py` cumpriu os requisitos de modelagem orientada a objetos, reaproveitamento de código e aplicação prática em três cenários distintos (índice invertido, editor geométrico e fila do bandejão). A centralização de invariantes e validações na classe base `EstruturaLinear` reduziu duplicação de código e facilitou o suporte a listas simples, duplas e duplas circulares, bem como às filas derivadas.
+A hierarquia construída em `edl.py` e validada em `test_edl.py` cumpriu os requisitos de modelagem orientada a objetos, reaproveitamento de código e aplicação em três cenários distintos (índice invertido, editor geométrico e fila do bandejão). A centralização de invariantes e validações na classe base `EstruturaLinear` reduziu duplicação de código e facilitou o suporte a listas simples, duplas e duplas circulares, bem como às filas derivadas.
 
-O principal aprendizado do processo foi que a geração de código com apoio de IA acelera a estruturação inicial, mas exige revisão crítica sistemática de casos de borda, invariantes de ponteiros em estruturas circulares, regras de domínio (como autointerseção geométrica ou recálculo de horários) e testes automatizados que cubram tanto caminhos felizes quanto falhas esperadas.
+O principal aprendizado do processo foi que a geração de código com apoio de IA até acelera a estruturação inicial, mas exige uma revisão crítica de casos limites, como invariantes de ponteiros em estruturas circulares, regras de domínio (como autointerseção geométrica ou recálculo de horários) e dos testes automatizados, para que cubram tanto caminhos corretos quanto falhas esperadas.
