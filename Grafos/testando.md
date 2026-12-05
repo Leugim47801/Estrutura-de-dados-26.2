@@ -15,7 +15,7 @@ O projeto foi estruturado de forma modular para separar as representações de a
  
   * **Camada de Geração de Imagens:** Funções responsáveis por gerar a representação visual em jpg de Grafo, Digrafo, Multigrafo ou Hipergrafo.
     
-* **Testes automatizados:** asserts no bloco `__main__` de `Grafos.py` (rede de amigos, mapa de ruas, autômato nas 4 estruturas e nas duas configurações de estados finais, vizinhança do hipergrafo).
+* **Testes automatizados:** `testes.py`(unittest, 21 testes, com subTest por armazenamento); além dos asserts no bloco `__main__` de `Grafos.py` (rede de amigos, mapa de ruas, autômato nas 4 estruturas e nas duas configurações de estados finais, vizinhança do hipergrafo).
   
 ---
 
