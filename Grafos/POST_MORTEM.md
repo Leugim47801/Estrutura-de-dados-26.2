@@ -36,8 +36,11 @@ O projeto foi estruturado de forma modular para separar as representações de a
 ### 2.2. Descrição das Rotinas das Aplicações
 
 * **Rede de Relacionamentos (`app_rede_amigos`):** Modela pessoas como vértices de um `Grafo` não direcionado e amizades como arestas de peso unitário. Utiliza `bfs` para calcular a árvore de caminhos mínimos em número de saltos, permitindo encontrar a menor cadeia de apresentações ("amigo de amigo") entre dois usuários ou identificar componentes desconexos.
+  
 * **Mapa de Ruas (`app_mapa_ruas`):** Utiliza um `Digrafo` ponderado onde os vértices são bairros/cruzamentos e as arestas representam vias de mão única ou dupla com pesos correspondentes à distância em quilômetros. A rotina `dijkstra` utiliza uma fila de prioridade (`heapq`) para determinar a rota de menor extensão total.
+  
 * **Autômato de Ponto Flutuante (`construir_automato` e `aceita`):** Emprega um `Multigrafo` direcionado com estados `q0` a `q8` e arestas paralelas rotuladas com conjuntos de caracteres (`+`, `-`, `0..9`, `.`, `eE`). A função `aceita` lê a cadeia de entrada caractere a caractere; se nenhuma transição de saída corresponder ao caractere atual, a string é rejeitada imediatamente (estado de erro implícito). Ao final da leitura, verifica se o estado alcançado possui `final == True`.
+  
 * **Diagrama MER (`app_mer`):** Utiliza `Hipergrafo` para representar entidades (`Aluno`, `Professor`, `Disciplina`, `Semestre`, `Sala`) como nós e relacionamentos $n$-ários (`Leciona` ternário, `Cursa` quaternário e `Aula_em` binário) como hiperarestas, gerando a representação visual em Graphviz DOT.
 
 ### 2.3. Tabela de Complexidade Assintótica (Tempo e Espaço)
@@ -59,7 +62,9 @@ Considerando $|V|$ o número de vértices, $|E|$ o número de arestas e $d(v)$ o
 ## 3. Problemas e Observações Durante o Desenvolvimento
 
 * **Suporte a Arestas Paralelas na Matriz de Adjacência:** Uma matriz de adjacência tradicional armazena apenas um número (peso ou `0/1`) por célula $(i, j)$, o que sobrescreveria transições paralelas no `Multigrafo` (como `+` e `-` indo de `q0` para `q1` no autômato). Contornamos isso armazenando uma lista de tuplas `(peso, rotulo)` em cada célula ocupada.
+  
 * **Inconsistência Tipográfica na Tabela do Autômato no Enunciado:** Na extração textual do PDF da tarefa, os caracteres de ponto decimal (`.`) apareceram corrompidos como `?` ou `!!` em algumas transições, e apenas `q8` estava marcado explicitamente como final na tabela resumida (o que rejeitaria números sem expoente como `"3.14"`). Durante os testes, ajustamos o símbolo de transição para `.` e definimos os estados finais como `{"q2", "q5", "q8"}` para aceitar tanto decimais simples quanto notação científica completa.
+  
 * **Resultados Empíricos do Benchmark ($n = 300$, $m = 1500$):** Nos experimentos de desempenho, a `ListaAdjacencia` apresentou o menor tempo de execução em `BFS` e `DFS` e o menor consumo de memória. A `MatrizIncidencia` apresentou o pior desempenho tanto em tempo de construção/busca quanto em alocação de memória devido ao redimensionamento contínuo de $|V| \times |E|$ colunas.
 
 ---
@@ -100,22 +105,30 @@ Considerando $|V|$ o número de vértices, $|E|$ o número de arestas e $d(v)$ o
 
 #### Code Review Crítico
 * **Eficiência:** A verificação de duplicidade em `adicionar_aresta` tem custo proporcional à chamada `vizinhos(o)`, que é $O(d(o))$ na `ListaAdjacencia`, mas degrada para $O(|E|)$ na `ListaArestas` e na `MatrizIncidencia`.
+  
 * **Complexidade:** Para construção em lote de grafos aleatórios já deduplicados (como no `benchmark`), chamar `GrafoBase.adicionar_aresta` elevaria a construção de $O(|E|)$ para $O(|E|^2)$ em listas de arestas.
+  
 * **Segurança e Conformidade:** O código inicial não validava se o nome da estratégia passada em `armazenamento` existia no dicionário `ARMAZENAMENTOS` antes de indexá-lo (gerando um `KeyError` genérico em vez de `ValueError` descritivo) e também não validava se `chave` existia ao chamar `GrafoBase.vizinhos(chave)`.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** Passar um armazenamento inválido ou consultar vizinhos de um nó inexistente gerava erros internos das estruturas subjacentes (`KeyError` no `dict` ou `IndexError` nas matrizes).
+    
   * **Alteração realizada:** Adicionadas validações explícitas no `__init__` de `GrafoBase` (`if armazenamento not in ARMAZENAMENTOS: raise ValueError(...)`) e em `vizinhos()` (`if chave not in self.nos: raise KeyError(...)`).
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** A checagem de arestas repetidas considerava apenas a lista de saída de `o`.
+    
   * **Alteração realizada:** Extraído o método auxiliar `_existe_aresta_simples(o, d)` que verifica ambos os sentidos quando `self.direcionado` é `False`, garantindo simetria semântica para grafos simples não direcionados.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** Padronização das docstrings e assinatura dos construtores das subclasses `Grafo`, `Digrafo` e `Multigrafo` com argumentos nomeados explícitos (`direcionado`, `multi`, `laco`).
 
 #### Evidência de Testes
 * **Teste 1 — Bloqueio de Laços e Arestas Paralelas (`test_regras_grafo_simples_digrafo_e_multigrafo`):** Ao inserir `(A, B)` em um `Grafo` simples, tentativas subsequentes de inserir `(A, A)`, `(A, B)` ou `(B, A)` levantaram `ValueError` conforme esperado.
+  
 * **Teste 2 — Permissividade Controlada em Dígrafos e Multigrafos:** Em `Digrafo`, `(X, Y)` e `(Y, X)` foram aceitas por possuírem orientações opostas, enquanto `(X, X)` foi bloqueada. Em `Multigrafo`, múltiplas arestas rotuladas entre `q0` e `q1` e o laço `(q0, q0)` foram armazenados corretamente (`len(m.vizinhos("q0")) == 3`).
+  
 * **Teste 3 — Armazenamento e Vértice Inválidos:** Instanciar `Grafo("invalido")` levantou `ValueError` e consultar `g.vizinhos("Z")` levantou `KeyError`.
 
 ---
@@ -139,21 +152,28 @@ Considerando $|V|$ o número de vértices, $|E|$ o número de arestas e $d(v)$ o
 
 #### Code Review Crítico
 * **Eficiência:** Na implementação inicial de `_HListaIncidencia` e `_HMatrizIncidencia`, se o usuário passasse vértices repetidos na lista `membros` (ex.: `["Aluno", "Aluno", "Sala"]`), o nome da hiperaresta seria inserido duas vezes na lista de incidência de `"Aluno"`.
+  
 * **Complexidade:** A consulta `vizinhos(chave)` realiza deduplicação usando um conjunto `vistos` em $O(\sum_{h \ni v} |h|)$, o que é ótimo, mas dependia de integridade referencial prévia.
+  
 * **Segurança e Conformidade:** Havia falha grave de validação: `adicionar_no` sobrescrevia silenciosamente nós existentes (corrompendo índices em `_HMatrizIncidencia`), e `adicionar_hiperaresta` permitia criar relações com 0 ou 1 vértice, com vértices não cadastrados (causando `KeyError` posterior) ou com nomes de hiperarestas duplicados.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** Ausência de verificação de integridade referencial e cardinalidade mínima nas hiperarestas.
+    
   * **Alteração realizada:** Adicionadas verificações em `adicionar_no` (impedindo chaves duplicadas com `ValueError`) e em `adicionar_hiperaresta` (exigindo `len(set(membros_lista)) >= 2`, verificando se todos os membros existem em `self.nos` e bloqueando nomes de hiperarestas repetidos).
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** Duplicação de registros de incidência caso a entrada contivesse nós repetidos.
+    
   * **Alteração realizada:** Uso de `for c in set(membros):` ao atualizar `_HListaIncidencia` e `_HMatrizIncidencia`, evitando entradas redundantes.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** Validação explícita em `Hipergrafo.vizinhos(chave)` para lançar `KeyError` caso o vértice consultado não pertença ao hipergrafo.
 
 #### Evidência de Testes
 * **Teste 1 — Rejeição de Entradas Inválidas (`test_validacoes_hipergrafo`):** Tentativas de cadastrar o nó `"Aluno"` duas vezes, criar hiperaresta com apenas 1 vértice (`["Aluno"]`) ou referenciar `"Inexistente"` levantaram `ValueError` e `KeyError`, respectivamente.
+  
 * **Teste 2 — Consistência entre Armazenamentos de Hipergrafo (`test_mer_e_benchmark`):** A execução de `app_mer` sobre `lista_arestas`, `lista_incidencia` e `matriz_incidencia` retornou exatamente os mesmos vizinhos para `"Aluno"` (`["Professor", "Disciplina", "Semestre"]`) e gerou o código DOT completo contendo os losangos relacionais `Leciona`, `Cursa` e `Aula_em`.
 
 ---
@@ -183,21 +203,28 @@ Considerando $|V|$ o número de vértices, $|E|$ o número de arestas e $d(v)$ o
 
 #### Code Review Crítico
 * **Eficiência:** O uso de *lazy deletion* (`if d > dist[u]: continue`) no `heapq` evita a necessidade de implementar `decrease-key` manualmente, mantendo o tempo em $O((|V|+|E|)\log|V|)$ com baixo overhead em Python.
+  
 * **Complexidade:** A versão iterativa de `dfs` utilizando pilha explícita evita o limite padrão de recursão do Python (`RecursionError` em grafos com mais de 1.000 vértices em cadeia), mantendo espaço $O(|V|)$.
+  
 * **Segurança e Conformidade:** `dijkstra` não verificava a presença de pesos negativos (o que violaria a invariante gulosa do algoritmo e poderia causar loop infinito em ciclos negativos). Além disso, `aceita` não validava se o estado inicial existia no multigrafo nem se `rotulo` era `None`.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** `dijkstra` aceitava arestas com `peso < 0` silenciosamente e `bfs`/`dfs` falhavam de forma tardia se a `origem` não existisse.
+    
   * **Alteração realizada:** Criada a função auxiliar `_validar_origem(g, origem)` chamada no início de `bfs`, `dfs` e `dijkstra`, e adicionada a guarda `if peso < 0: raise ValueError("Dijkstra exige pesos não negativos")` dentro do relaxamento de arestas.
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** Em `aceita`, a expressão `ch in rot` lançaria `TypeError` se alguma aresta do multigrafo não possuísse rótulo (`rotulo=None`).
+    
   * **Alteração realizada:** Alterada a condição para `if rot is not None and ch in rot:`, tornando o simulador seguro mesmo em multigrafos parcialmente rotulados.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** Criação da suíte `TestAlgoritmosEAplicacoes` com `subTest` para testar todas as 12 cadeias de entrada do autômato em cada uma das 4 estratégias de armazenamento.
 
 #### Evidência de Testes
 * **Teste 1 — Percursos e Caminhos Mínimos (`test_bfs_e_dfs_em_todos_armazenamentos` e `test_rede_amigos_e_mapa_ruas`):** Em todos os 4 armazenamentos, a rota `Centro -> Leblon` encontrou exatamente `11.5 km` (`Centro -> Lapa -> Botafogo -> Copacabana -> Ipanema -> Leblon`), e a rede social encontrou o caminho de 4 saltos `Ana -> Bruno -> Davi -> Elisa -> Fabio`, retornando `None` para o vértice isolado `Gil`.
+  
 * **Teste 2 — Validação Léxica do Autômato (`test_automato_notacao_cientifica`):** Entradas válidas como `"3.14"`, `"-2.5e+10"`, `".5E3"`, `"1e5"`, `"1."` e `"1.5e-3"` foram aceitas, enquanto entradas malformadas como `"+.e1"`, `"abc"`, `"e5"`, `"12e"`, `"--1"` e `""` foram rejeitadas em todas as representações.
 
 ---
