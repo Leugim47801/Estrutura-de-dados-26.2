@@ -1171,33 +1171,31 @@ if __name__ == "__main__":
     q3.sweepLado(2, [(2, 0), (4, 2), (6, 0)])
     print("Sweep:", q3)
     print(q3.renderAscii("QuadSweep após sweep", cor="verde"))
-
-
-    print("\n=== 3. FILA DO BANDEJÃO ===")
     
     print("\n=== 3. FILA DO BANDEJÃO ===")
+    
     band = SistemaBandejao(tempoMedio=3.0, horaAtual=720.0)  # 12:00, 3 min/pessoa
-
-# 3. Consulta prévia antes de entrar
-print("Prévia:", band.consultar_espera_previa())
-
-# 4. Entrada e contador regressivo
-band.entrar("101", "Ana")
-band.entrar("102", "Bruno")
-band.entrar("103", "Carla")
-print("Contador Bruno:", band.contador_regressivo("102"))
-
-# 5. Desistência de Ana (1º) -> Bruno e Carla são atualizados
-band.desistir("101")
-print("Após Ana desistir:")
-band.exibir_contadores()
-
-# 6b. Próximo usuário faltou -> antecipação para quem ficou na fila
-band.registrar_entrega(hora_real_entrega=band.horaAtual, faltou=True)
-print("Após falta:")
-band.exibir_contadores()
-
-# 6a. Atraso ou adiantamento na entrega real (ex.: entrega ocorreu 4 min após o previsto)
-pedido_restante = band.fila.frente()
-band.registrar_entrega(hora_real_entrega=pedido_restante.retirada + 4.0, faltou=False)
-print("Hora atual após atraso de 4 min:", Pedido._formatar_hora(band.horaAtual))
+    
+    # 3. Consulta prévia antes de entrar
+    print("Prévia:", band.consultar_espera_previa())
+    
+    # 4. Entrada e contador regressivo
+    band.entrar("101", "Ana")
+    band.entrar("102", "Bruno")
+    band.entrar("103", "Carla")
+    print("Contador Bruno:", band.contador_regressivo("102"))
+    
+    # 5. Desistência de Ana (1º) -> Bruno e Carla são atualizados
+    band.desistir("101")
+    print("Após Ana desistir:")
+    band.exibir_contadores()
+    
+    # 6b. Próximo usuário faltou -> antecipação para quem ficou na fila
+    band.registrar_entrega(hora_real_entrega=band.horaAtual, faltou=True)
+    print("Após falta:")
+    band.exibir_contadores()
+    
+    # 6a. Atraso ou adiantamento na entrega real (ex.: entrega ocorreu 4 min após o previsto)
+    pedido_restante = band.fila.frente()
+    band.registrar_entrega(hora_real_entrega=pedido_restante.retirada + 4.0, faltou=False)
+    print("Hora atual após atraso de 4 min:", Pedido._formatar_hora(band.horaAtual))
