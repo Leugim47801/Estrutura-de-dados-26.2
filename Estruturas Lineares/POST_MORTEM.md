@@ -57,9 +57,11 @@ Estruturas Lineares/
 
 ## 3. Problemas e Observações Durante o Desenvolvimento
 
-* **Preservação da circularidade durante cortes, emendas e extrusões:** em `ListaEncadeadaDupla` com `circular=True`, métodos como `concatenar`, `separar` e `inserirListaEntre` exigem abrir o ciclo (`_abrirCiclo()`), ajustar os ponteiros das extremidades e reaplicar `_fecharCiclo()`. Em `FiguraPlana.concatenarFigura` e `sweepLado`, também foi necessário atualizar `self.vertices.fim` e `self.vertices.inicio` quando a ligação envolve o fechamento do anel.
-* **Validação de limites e consistência de estado:** centralizar `_validaPosicao` evitou duplicação de checagens de índice fora de faixa e garantiu mensagens consistentes de `IndexError`, enquanto `_checkOverflow` e `_checkUnderflow` isolaram as exceções de capacidade e vacuidade.
-* **Recálculo dinâmico sem duplicação de estado no bandejão:** em vez de armazenar um horário calculado em cada `Pedido` e varrer a fila inteira a cada mudança, calcular a retirada a partir de `horaAtual` e da posição atual na fila simplificou o tratamento de desistências, atrasos e faltas.
+* **Preservação da circularidade durante cortes, emendas e extrusões:** Em `ListaEncadeadaDupla` com `circular=True`, métodos como `concatenar`, `separar` e `inserirListaEntre` exigem abrir o ciclo (`_abrirCiclo()`), ajustar os ponteiros das extremidades e reaplicar `_fecharCiclo()`. Em `FiguraPlana.concatenarFigura` e `sweepLado`, também foi necessário atualizar `self.vertices.fim` e `self.vertices.inicio` quando a ligação envolve o fechamento do anel.
+  
+* **Validação de limites e consistência de estado:** Centralizar `_validaPosicao` evitou duplicação de checagens de índice fora de faixa e garantiu mensagens consistentes de `IndexError`, enquanto `_checkOverflow` e `_checkUnderflow` isolaram as exceções de capacidade e vacuidade.
+  
+* **Recálculo dinâmico sem duplicação de estado no bandejão:** Em vez de armazenar um horário calculado em cada `Pedido` e varrer a fila inteira a cada mudança, calcular a retirada a partir de `horaAtual` e da posição atual na fila simplificou o tratamento de desistências, atrasos e faltas.
 
 ---
 
@@ -70,6 +72,7 @@ Estruturas Lineares/
 #### Log de Iteração e Prompts
 * **Prompt utilizado (Iteração 1 — Geração inicial da hierarquia em `edl.py`):**
   > *Adicionei com anexo a tarefa 05* - "Com base no arquivo que lhe envie, desenvolva um programa que cumpra os requisitos solicitados, com objetivo principal ser educativo, faça comentários onde puder, sempre priorizando explicações e motivações para cada estrutura desenvolvida."
+  
 * **Código bruto retornado pela IA (Iteração 1 — fragmento representativo antes da refatoração):**
   ```python
   # Fragmento representativo da versão inicial antes da centralização de _validaPosicao
@@ -114,24 +117,32 @@ Estruturas Lineares/
 #### Code Review Crítico
 * **Eficiência:**
   * Acessos repetidos por índice em listas encadeadas percorrem os nós desde `self.inicio`; além disso, métodos como `deletaDoFim` na lista simples exigem percorrer a estrutura até o penúltimo nó.
+    
 * **Complexidade:**
   * Caso o método `ordena()` utilize acesso por índice (`self[j]`) dentro de laços aninhados em vez de avançar diretamente pelos ponteiros (`no` e `no.prox`), o custo degrada de $O(n^2)$ para $O(n^3)$.
+    
 * **Segurança e Conformidade:**
   * É indispensável validar posições (base 1), impedir `OverflowError` quando `capacidade` é atingida, impedir `IndexError` em estruturas vazias e manter os ponteiros `inicio`, `fim`, `prox` e `ant` íntegros após `concatenar`, `separar` e `inserirListaEntre`.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
-  * **Problema inicial:** verificações de limites e de capacidade/vazio podiam ficar espalhadas ou inconsistentes entre métodos.
-  * **Alteração realizada:** centralizaram-se `_checkOverflow`, `_checkUnderflow`, `_validaPosicao` e `_obterNo` na classe base, levantando `OverflowError`, `IndexError` e `KeyError` de forma padronizada.
+  * **Problema inicial:** Verificações de limites e de capacidade/vazio podiam ficar espalhadas ou inconsistentes entre métodos.
+    
+  * **Alteração realizada:** Centralizaram-se `_checkOverflow`, `_checkUnderflow`, `_validaPosicao` e `_obterNo` na classe base, levantando `OverflowError`, `IndexError` e `KeyError` de forma padronizada.
+    
 * **Ajustes de Desempenho e Estrutura:**
-  * **Problema inicial:** operações de união, divisão e encaixe de listas precisavam tratar separadamente o caso de listas vazias e a circularidade.
-  * **Alteração realizada:** criaram-se `_anexarVazia`, `_esvaziarOutra`, `_fecharCiclo` e `_abrirCiclo`, mantendo `concatenar` em $O(1)$ e o *Bubble Sort* em $O(n^2)$ por troca direta entre nós vizinhos.
+  * **Problema inicial:** Operações de união, divisão e encaixe de listas precisavam tratar separadamente o caso de listas vazias e a circularidade.
+    
+  * **Alteração realizada:** Criaram-se `_anexarVazia`, `_esvaziarOutra`, `_fecharCiclo` e `_abrirCiclo`, mantendo `concatenar` em $O(1)$ e o *Bubble Sort* em $O(n^2)$ por troca direta entre nós vizinhos.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** `_nos()` passou a iterar `self.tamanho` vezes para funcionar tanto em listas lineares quanto circulares, e `consultaProximo()` passou a rastrear `_ultima_chave` e `_ultimo_no`.
 
 #### Evidência de Testes
 * **Teste 1 — Inserções, remoções, chaves repetidas e ordenação (`testa_lista`):** validou criação a partir de iterador, inserção/remoção nas extremidades e por posição/chave, `consulta` e `consultaProximo` em chaves repetidas, `swap` e `ordena` em `ListaEncadeadaSimples`, `ListaEncadeadaDupla` e `ListaEncadeadaDupla(..., circular=True)`.
+  
 * **Teste 2 — Concatenação, separação e circularidade (`testa_lista` e `testa_circular`):** comprovou que `concatenar`, `separar`, `separarPorChave` e `inserirListaEntre` atualizam `tamanho`, `inicio` e `fim` e preservam `fim.prox is inicio` e `inicio.ant is fim`.
+  
 * **Teste 3 — Casos de borda e exceções (`testa_abstrata` e `testa_lista`):** confirmou `TypeError` ao instanciar `EstruturaLinear`, `OverflowError` ao exceder `capacidade` e `IndexError`/`KeyError` para posições inválidas, estruturas vazias e chaves inexistentes.
 
 ---
@@ -152,23 +163,30 @@ Estruturas Lineares/
   ```
 
 #### Code Review Crítico
-* **Eficiência:** em `IndiceInvertido.indexarArquivo`, cada palavra tokenizada dispara uma busca linear em `self.palavras`, enquanto na `FilaSimples` cada ocorrência é inserida no fim em $O(1)$. Em `SistemaBandejao`, `horaRetirada` e `desistir` percorrem a fila até a posição do `dre`.
-* **Complexidade:** a indexação tem custo de tempo proporcional ao número de palavras multiplicado pelo tamanho do vocabulário na lista simples, e espaço auxiliar linear em relação às palavras distintas e ocorrências registradas.
-* **Segurança e Conformidade:** caracteres de pontuação colados a palavras (como `listas.Python-ama`) precisam ser convertidos em espaços para não fundir termos, e consultas a `dre` ou chaves inexistentes devem sinalizar erro de forma explícita.
+* **Eficiência:** Em `IndiceInvertido.indexarArquivo`, cada palavra tokenizada dispara uma busca linear em `self.palavras`, enquanto na `FilaSimples` cada ocorrência é inserida no fim em $O(1)$. Em `SistemaBandejao`, `horaRetirada` e `desistir` percorrem a fila até a posição do `dre`.
+  
+* **Complexidade:** A indexação tem custo de tempo proporcional ao número de palavras multiplicado pelo tamanho do vocabulário na lista simples, e espaço auxiliar linear em relação às palavras distintas e ocorrências registradas.
+  
+* **Segurança e Conformidade:** Caracteres de pontuação colados a palavras (como `listas.Python-ama`) precisam ser convertidos em espaços para não fundir termos, e consultas a `dre` ou chaves inexistentes devem sinalizar erro de forma explícita.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
-  * **Problema inicial:** parâmetros inválidos no simulador (como `tempoMedio <= 0`) ou buscas/desistências de `dre` ausentes poderiam gerar estados inconsistentes ou erros pouco claros.
-  * **Alteração realizada:** validou-se `tempoMedio > 0` em `SistemaBandejao.__init__` e manteve-se o propagamento de `KeyError` via `_posicao`/`deleta` quando o `dre` não está na fila.
+  * **Problema inicial:** Parâmetros inválidos no simulador (como `tempoMedio <= 0`) ou buscas/desistências de `dre` ausentes poderiam gerar estados inconsistentes ou erros pouco claros.
+    
+  * **Alteração realizada:** Validou-se `tempoMedio > 0` em `SistemaBandejao.__init__` e manteve-se o propagamento de `KeyError` via `_posicao`/`deleta` quando o `dre` não está na fila.
+    
 * **Ajustes de Desempenho e Estrutura:**
-  * **Problema inicial:** o recálculo manual de horários para cada aluno a cada evento seria redundante e propenso a dessincronia.
-  * **Alteração realizada:** o horário de retirada passou a ser calculado sob demanda a partir de `horaAtual` e da posição na `FilaSimples`, refletindo automaticamente desistências, atrasos e faltas.
+  * **Problema inicial:** O recálculo manual de horários para cada aluno a cada evento seria redundante e propenso a dessincronia.
+    
+  * **Alteração realizada:** O horário de retirada passou a ser calculado sob demanda a partir de `horaAtual` e da posição na `FilaSimples`, refletindo automaticamente desistências, atrasos e faltas.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** `fmtHora` converte minutos acumulados para o formato `HH:MM` módulo 24h, e `indexarArquivo` separa tokens por caracteres não alfanuméricos antes de aplicar `.lower().split()`.
 
 #### Evidência de Testes
-* **Teste 1 — Indexação e busca insensível a maiúsculas/pontuação (`testa_indice`):** verificou que `"python"` e `"LISTAS"` retornam as exatas posições `(linha, coluna)` em arquivo temporário com pontuação e múltiplas linhas, e que palavra ausente retorna `None`.
-* **Teste 2 — Fluxo FIFO, desistência, atraso e falta (`testa_bandejao`):** comprovou `tempoEspera()`, antecipação de `horaRetirada` após `desistir("222")`, avanço do relógio em `atender(atraso=5.0)` e ausência de avanço do relógio quando `atender(faltou=True)`.
+* **Teste 1 — Indexação e busca insensível a maiúsculas/pontuação (`testa_indice`):** Verificou que `"python"` e `"LISTAS"` retornam as exatas posições `(linha, coluna)` em arquivo temporário com pontuação e múltiplas linhas, e que palavra ausente retorna `None`.
+* 
+* **Teste 2 — Fluxo FIFO, desistência, atraso e falta (`testa_bandejao`):** Comprovou `tempoEspera()`, antecipação de `horaRetirada` após `desistir("222")`, avanço do relógio em `atender(atraso=5.0)` e ausência de avanço do relógio quando `atender(faltou=True)`.
 
 ---
 
@@ -220,25 +238,33 @@ Estruturas Lineares/
 #### Code Review Crítico
 * **Eficiência:**
   * Aplicar `transladar` e `escalar` apenas no intervalo `inicio..fim` evita percorrer vértices fora da região editada, enquanto a visualização em grade 2D percorre apenas as arestas e vértices da figura atual.
+    
 * **Complexidade:**
   * `transladar`, `escalar` e `perimetro` executam em tempo linear no número de vértices/arestas envolvidos, enquanto `concatenarFigura` religa ponteiros em tempo constante após localizar os nós das arestas indicadas.
+    
 * **Segurança e Conformidade:**
   * A versão inicial tinha `fim = fim or len(self.vertices)` (tratando `fim=0` como `None` em vez de validar limites), não tinha método dedicado para editar um único vértice nem suporte a intervalo em `escalar`, atribuía `self.vertices.fim = no1_b` em vez de `inicio.ant` na concatenação, não limpava `outra.vertices` e não validava figuras abertas ou auto-concatenação; além disso, a primeira grade 2D distorcia a proporção dos eixos.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
-  * **Problema inicial:** faltavam validações de quantidade mínima de pontos, de intervalos `inicio..fim`, de `fator <= 0` na escala, de figuras fechadas e distintas (`outra is not self`) na concatenação, além de posições fora dos limites.
-  * **Alteração realizada:** adicionaram-se `_no_na_posicao`, `_validar_intervalo`, `editarVertice(pos, x, y)` e verificações de `IndexError` e `ValueError` em `FiguraPlana` e `EditorGeometrico`.
+  * **Problema inicial:** Faltavam validações de quantidade mínima de pontos, de intervalos `inicio..fim`, de `fator <= 0` na escala, de figuras fechadas e distintas (`outra is not self`) na concatenação, além de posições fora dos limites.
+    
+  * **Alteração realizada:** Adicionaram-se `_no_na_posicao`, `_validar_intervalo`, `editarVertice(pos, x, y)` e verificações de `IndexError` e `ValueError` em `FiguraPlana` e `EditorGeometrico`.
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** `concatenarFigura` deixava `self.vertices.fim` inconsistente com o ciclo e mantinha referências ativas em `outra.vertices`, enquanto `EditorGeometrico` não encapsulava as operações por nome da figura nem removia a figura absorvida.
-  * **Alteração realizada:** corrigiu-se `fim = self.vertices.inicio.ant` após `_fecharCiclo()`, zerou-se `outra.vertices` (`inicio = fim = None`, `tamanho = 0`) e adicionaram-se métodos no `EditorGeometrico` (`figura`, `removerFigura`, `editarVertice`, `transladar`, `escalar`, `concatenar`).
+    
+  * **Alteração realizada:** Corrigiu-se `fim = self.vertices.inicio.ant` após `_fecharCiclo()`, zerou-se `outra.vertices` (`inicio = fim = None`, `tamanho = 0`) e adicionaram-se métodos no `EditorGeometrico` (`figura`, `removerFigura`, `editarVertice`, `transladar`, `escalar`, `concatenar`).
 * **Refinamento dos Métodos Auxiliares:**
-  * **Alteração realizada:** refinou-se `transladar` e `escalar` para suportar vértice único (`inicio == fim`), subsequência e figura inteira (`fim is None`), e ajustou-se `renderAscii` para compensar a proporção da grade, usar traços `-` e `|` em segmentos alinhados e destacar em `'O'` os vértices vindos da segunda figura na concatenação.
+  
+  * **Alteração realizada:** Refinou-se `transladar` e `escalar` para suportar vértice único (`inicio == fim`), subsequência e figura inteira (`fim is None`), e ajustou-se `renderAscii` para compensar a proporção da grade, usar traços `-` e `|` em segmentos alinhados e destacar em `'O'` os vértices vindos da segunda figura na concatenação.
 
 #### Evidência de Testes
-* **Teste 1 — Edição de vértice individual e intervalos em translação/escala:** verificou-se a alteração de um ponto via `editarVertice`, o deslocamento parcial (`inicio..fim`) em `transladar`, a escala da figura inteira com variação proporcional do perímetro em `escalar` e o disparo de `IndexError`/`ValueError` em entradas inválidas.
-* **Teste 2 — Concatenação, integridade circular e remoção no editor:** confirmou-se que unir dois quadrados resulta em 8 vértices, preserva `fim.prox is inicio` e `inicio.ant is fim`, e remove a figura absorvida do `EditorGeometrico` bloqueando auto-concatenação.
-* **Teste 3 — Visualização 2D em ASCII/ANSI:** validou-se a renderização de `renderAscii` antes e depois de `concatenarFigura` e `sweepLado`, conferindo os traços ortogonais, o destaque `'O'` nos vértices da segunda figura e a saída sem cores quando `cor="nenhuma"`.
+* **Teste 1 — Edição de vértice individual e intervalos em translação/escala:** Verificou-se a alteração de um ponto via `editarVertice`, o deslocamento parcial (`inicio..fim`) em `transladar`, a escala da figura inteira com variação proporcional do perímetro em `escalar` e o disparo de `IndexError`/`ValueError` em entradas inválidas.
+  
+* **Teste 2 — Concatenação, integridade circular e remoção no editor:** Confirmou-se que unir dois quadrados resulta em 8 vértices, preserva `fim.prox is inicio` e `inicio.ant is fim`, e remove a figura absorvida do `EditorGeometrico` bloqueando auto-concatenação.
+  
+* **Teste 3 — Visualização 2D em ASCII/ANSI:** Validou-se a renderização de `renderAscii` antes e depois de `concatenarFigura` e `sweepLado`, conferindo os traços ortogonais, o destaque `'O'` nos vértices da segunda figura e a saída sem cores quando `cor="nenhuma"`.
 
 ---
 ---
@@ -305,36 +331,47 @@ Estruturas Lineares/
 #### Code Review Crítico
 * **Eficiência:**
   * Inserir no fim (`enfileirar`) e remover no início (`desenfileirar`) na `FilaSimples` ocorrem em $O(1)$. Porém, na versão inicial, `_ajustar` chamava `self.fila[i]` dentro de um laço `for`, percorrendo a lista encadeada desde `inicio` a cada índice ($O(n^2)$).
+    
 * **Complexidade:**
   * Após a refatoração, `consultar_espera_previa()` opera em $O(1)$ usando `len(self.fila) * self.tempoMedio`, enquanto `_buscar_posicao_e_no` e `_ajustar_a_partir_da_posicao` percorrem os nós diretamente via ponteiros `prox` em $O(n)$.
+    
 * **Segurança e Conformidade:**
   * A versão inicial não disponibilizava o contador regressivo completo exigido no enunciado (`minutos_restantes`, `hora_atual` e `hora_retirada`), não validava `tempoMedio <= 0`, não impedia DRE duplicado na fila e não modelava a comparação entre horário previsto e `hora_real_entrega` para calcular atrasos e adiantamentos. Conforme o item 2 da especificação, a configuração de diferentes pratos foi mantida fora do escopo desta solução.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
-  * **Problema inicial:** faltavam verificações para `tempoMedio <= 0` na criação do sistema, tentativa de enfileirar DRE já presente na fila e atendimento quando a fila está vazia.
-  * **Alteração realizada:** adicionaram-se `ValueError` para `tempoMedio <= 0` ou DRE duplicado, `KeyError` em `contador_regressivo` e `desistir` para DRE ausente, e `IndexError` em `registrar_entrega` quando a fila está vazia.
+  * **Problema inicial:** Faltavam verificações para `tempoMedio <= 0` na criação do sistema, tentativa de enfileirar DRE já presente na fila e atendimento quando a fila está vazia.
+    
+  * **Alteração realizada:** Adicionaram-se `ValueError` para `tempoMedio <= 0` ou DRE duplicado, `KeyError` em `contador_regressivo` e `desistir` para DRE ausente, e `IndexError` em `registrar_entrega` quando a fila está vazia.
+    
 * **Ajustes de Desempenho e Estrutura:**
-  * **Problema inicial:** o recálculo de horários usava indexação repetida `self.fila[i]` ($O(n^2)$) após remover o desistente.
-  * **Alteração realizada:** implementou-se `_ajustar_a_partir_da_posicao(delta_min, pos_inicial)`, que percorre a `FilaSimples` diretamente pelos ponteiros (`aux = aux.prox`) em um único passe $O(n)$, garantindo que todos os usuários posteriores à posição removida tenham seus horários antecipados.
+  * **Problema inicial:** O recálculo de horários usava indexação repetida `self.fila[i]` ($O(n^2)$) após remover o desistente.
+    
+  * **Alteração realizada:** Implementou-se `_ajustar_a_partir_da_posicao(delta_min, pos_inicial)`, que percorre a `FilaSimples` diretamente pelos ponteiros (`aux = aux.prox`) em um único passe $O(n)$, garantindo que todos os usuários posteriores à posição removida tenham seus horários antecipados.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:**
     * Em `Pedido`: padronizou-se `_formatar_hora(minutos)` (aritmética inteira `HH:MM` sem dependências externas) e adicionou-se `contador_texto(hora_atual)` para exibir minutos restantes, hora atual e hora prevista de retirada.
+      
     * Em `SistemaBandejao`: criaram-se `consultar_espera_previa()` (estimativa antes da entrada), `contador_regressivo(dre)` (estado completo do contador após enfileirar), `registrar_entrega(hora_real_entrega, faltou=False)` (calculando `diferenca = hora_real - pedido_atual.retirada` para atrasos/adiantamentos e antecipando em `-tempoMedio` quando `faltou=True`) e `exibir_contadores()`.
 
 #### Evidência de Testes
-* **Teste 1 — Consulta prévia antes da entrada (`consultar_espera_previa`):** com `tempoMedio=3.0` e `horaAtual=720.0` (`12:00`), a consulta retornou `{'tamanho_fila': 0, 'tempo_espera_min': 0.0, 'hora_atual': '12:00', 'hora_retirada_estimada': '12:03'}`.
-* **Teste 2 — Enfileiramento e contador regressivo (`entrar` e `contador_regressivo`):** após enfileirar Ana (`101`), Bruno (`102`) e Carla (`103`), a consulta de Bruno retornou `{'dre': '102', 'nome': 'Bruno', 'posicao': 2, 'minutos_restantes': 6.0, 'hora_atual': '12:00', 'hora_retirada': '12:06'}`.
-* **Teste 3 — Desistência de usuário na fila (`desistir`):** após Ana (`101`) desistir, Bruno passou para a `1ª` posição (`Hora atual: 12:00 | Retirada: 12:03 | Restam: 3.0 min`) e Carla para a `2ª` (`Hora atual: 12:00 | Retirada: 12:06 | Restam: 6.0 min`).
-* **Teste 4 — Falta do usuário e atraso na entrega real (`registrar_entrega`):** na simulação com `faltou=True`, o sistema avançou para `12:03` e antecipou Carla para `Retirada: 12:03` (`Restam: 0.0 min`); em seguida, registrando a entrega real `4.0` minutos após o horário previsto, `horaAtual` foi atualizada para `12:07`.
+* **Teste 1 — Consulta prévia antes da entrada (`consultar_espera_previa`):** Com `tempoMedio=3.0` e `horaAtual=720.0` (`12:00`), a consulta retornou `{'tamanho_fila': 0, 'tempo_espera_min': 0.0, 'hora_atual': '12:00', 'hora_retirada_estimada': '12:03'}`.
+  
+* **Teste 2 — Enfileiramento e contador regressivo (`entrar` e `contador_regressivo`):** Após enfileirar Ana (`101`), Bruno (`102`) e Carla (`103`), a consulta de Bruno retornou `{'dre': '102', 'nome': 'Bruno', 'posicao': 2, 'minutos_restantes': 6.0, 'hora_atual': '12:00', 'hora_retirada': '12:06'}`.
+  
+* **Teste 3 — Desistência de usuário na fila (`desistir`):** Após Ana (`101`) desistir, Bruno passou para a `1ª` posição (`Hora atual: 12:00 | Retirada: 12:03 | Restam: 3.0 min`) e Carla para a `2ª` (`Hora atual: 12:00 | Retirada: 12:06 | Restam: 6.0 min`).
+  
+* **Teste 4 — Falta do usuário e atraso na entrega real (`registrar_entrega`):** Na simulação com `faltou=True`, o sistema avançou para `12:03` e antecipou Carla para `Retirada: 12:03` (`Restam: 0.0 min`); em seguida, registrando a entrega real `4.0` minutos após o horário previsto, `horaAtual` foi atualizada para `12:07`.
 
 ---
 
 ## 5. Discussões, Melhorias Futuras e Conclusão
 
 ### 5.1. Discussões e Melhorias para a Fila do Bandejão
-* **Configuração de pratos distintos (fora do escopo atual):** em uma evolução futura, cada `Pedido` pode armazenar o tipo de prato escolhido, associando tempos médios específicos por preparo em vez de um `tempoMedio` único para toda a fila.
-* **Política de tolerância e notificações:** para evitar oscilações constantes no aplicativo em pequenos atrasos ou adiantamentos, pode-se adotar uma margem de tolerância (por exemplo, $\pm 2$ minutos) antes de disparar o recálculo e a notificação aos usuários.
+* **Configuração de pratos distintos (fora do escopo atual):** Em uma evolução futura, cada `Pedido` pode armazenar o tipo de prato escolhido, associando tempos médios específicos por preparo em vez de um `tempoMedio` único para toda a fila.
+* 
+* **Política de tolerância e notificações:** Para evitar oscilações constantes no aplicativo em pequenos atrasos ou adiantamentos, pode-se adotar uma margem de tolerância (por exemplo, $\pm 2$ minutos) antes de disparar o recálculo e a notificação aos usuários.
 
 ## 5. Conclusão
 
