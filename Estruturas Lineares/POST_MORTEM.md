@@ -14,7 +14,6 @@ Estruturas Lineares/
   * **Chave flexível (`_chave`):** Permite que os mesmos métodos de busca, remoção e ordenação funcionem tanto para objetos com atributo `.chave` (como `PalavraIndice` e `Pedido`) quanto para valores primitivos (`int`, `str`).
     
   * **Dependências mínimas:** O núcleo da biblioteca usa apenas `abc` (`ABC`, `abstractmethod`), deixando `matplotlib` para visualização opcional em `EditorGeometrico.desenhar()` e `os`/`tempfile` apenas nos testes.
-
 ---
 
 ## 2. Descrição das Estruturas, Rotinas e Complexidade (Tempo e Espaço)
