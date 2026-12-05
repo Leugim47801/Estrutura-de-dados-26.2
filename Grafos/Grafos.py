@@ -1,6 +1,6 @@
 """
 Tarefa 10 - Grafos, Dígrafos, Multigrafos e Hipergrafos (MAE014 / UFRJ)
-Versão refinada a partir de testegrafos.py.
+Versão refinada a partir de testegrafos.py (corrigida: 12.5 km, finais do autômato configuráveis, benchmark ampliado).
 
 Organização do arquivo:
   1. Nó e Aresta (dados básicos)
@@ -247,11 +247,9 @@ class GrafoBase:
         self.arm.adicionar_vertice(chave)
 
     def _existe_aresta_simples(self, o, d):
-        if any(v == d for v, _, _ in self.arm.vizinhos(o)):
-            return True
-        if not self.direcionado and any(v == o for v, _, _ in self.arm.vizinhos(d)):
-            return True
-        return False
+        # Nos 4 armazenamentos, vizinhos() já é simétrico em grafos não
+        # dirigidos; basta consultar a vizinhança de 'o'.
+        return any(v == d for v, _, _ in self.arm.vizinhos(o))
 
     def adicionar_aresta(self, o, d, peso=1, rotulo=None):
         if o not in self.nos or d not in self.nos:
@@ -544,15 +542,21 @@ def app_mapa_ruas(arm="lista_adjacencia"):
 
 DIGITOS = "0123456789"
 
+# Estados finais: a tabela do enunciado marca só q8; a versão estendida também
+# aceita mantissa sem expoente (q2 = "12", q5 = "3.14") e "1." (q4).
+FINAIS_ENUNCIADO = frozenset({"q8"})
+FINAIS_ESTENDIDO = frozenset({"q2", "q4", "q5", "q8"})
 
-def construir_automato(arm="lista_adjacencia"):
+
+def construir_automato(arm="lista_adjacencia", finais=FINAIS_ESTENDIDO):
     """
     Multigrafo direcionado q0..q8 para ponto flutuante em notação científica.
-    Mantém o conjunto de estados finais configurado para aceitar números válidos
-    com parte inteira/fracionária e expoente (ex.: 3.14, -2.5e+10, .5E3).
+    'finais' escolhe o conjunto de estados de aceitação:
+      FINAIS_ENUNCIADO  -> só q8 (exatamente a tabela do enunciado)
+      FINAIS_ESTENDIDO  -> q2, q4, q5, q8 (aceita 3.14, 12, 1.)
     """
     m = Multigrafo(arm, direcionado=True)
-    estados_finais = {"q2", "q5", "q8"}
+    estados_finais = set(finais)
     for i in range(9):
         estado = f"q{i}"
         m.adicionar_no(estado, dado=estado, final=(estado in estados_finais))
@@ -613,38 +617,235 @@ def app_mer(arm="lista_incidencia"):
 # ======================================================================
 # 6. BENCHMARK: tempo e memória por armazenamento
 # ======================================================================
-def benchmark(n=300, m=1500, seed=42):
+def _melhor_tempo(f, repeticoes=3):
+    """Menor tempo entre várias execuções (reduz ruído de SO/GC)."""
+    melhor = float("inf")
+    for _ in range(repeticoes):
+        t0 = time.perf_counter()
+        f()
+        melhor = min(melhor, time.perf_counter() - t0)
+    return melhor
+
+
+def benchmark(configs=((200, 400), (600, 1800), (200, 2000), (200, 10000)), seed=42):
+    """
+    Compara os 4 armazenamentos em BFS, DFS e Dijkstra para grafos
+    esparsos (m ~ 2n a 3n) e denso (n=200, m=10000 de 19900 possíveis).
+    A construção usa arm.adicionar_aresta direto (sem a validação de
+    GrafoBase, que é O(E) por inserção em lista de arestas/matriz de incidência).
+    """
     rnd = random.Random(seed)
-    arestas = set()
-    while len(arestas) < m:
-        a, b = rnd.sample(range(n), 2)
-        arestas.add((min(a, b), max(a, b)))
-    print(f"\nBenchmark: Grafo aleatório n={n}, m={m}")
-    print(f"{'armazenamento':<20}{'construção':>12}{'BFS':>10}{'DFS':>10}{'memória':>12}")
-    for nome in ARMAZENAMENTOS:
-        tracemalloc.start()
-        t0 = time.perf_counter()
-        g = Grafo(nome)
-        for i in range(n):
-            g.adicionar_no(i)
-        for a, b in arestas:
-            g.arm.adicionar_aresta(Aresta(a, b))
-        t_build = time.perf_counter() - t0
-        mem = tracemalloc.get_traced_memory()[0]
-        tracemalloc.stop()
+    for n, m in configs:
+        arestas = set()
+        while len(arestas) < m:
+            a, b = rnd.sample(range(n), 2)
+            arestas.add((min(a, b), max(a, b)))
+        pesos = {e: rnd.randint(1, 10) for e in arestas}
+        dens = m / (n * (n - 1) / 2)
+        print(f"\nBenchmark: n={n}, m={m} (densidade {dens:.1%}); menor de 3 execuções")
+        print(f"{'armazenamento':<20}{'construção':>12}{'BFS':>10}{'DFS':>10}"
+              f"{'Dijkstra':>11}{'memória':>11}")
+        for nome in ARMAZENAMENTOS:
+            tracemalloc.start()
+            t0 = time.perf_counter()
+            g = Grafo(nome)
+            for i in range(n):
+                g.adicionar_no(i)
+            for (a, b) in arestas:
+                g.arm.adicionar_aresta(Aresta(a, b, pesos[(a, b)]))
+            t_build = time.perf_counter() - t0
+            mem = tracemalloc.get_traced_memory()[0]
+            tracemalloc.stop()
+            t_bfs = _melhor_tempo(lambda: bfs(g, 0))
+            t_dfs = _melhor_tempo(lambda: dfs(g, 0))
+            t_dij = _melhor_tempo(lambda: dijkstra(g, 0))
+            print(
+                f"{nome:<20}{t_build * 1000:>9.1f} ms{t_bfs * 1000:>7.1f} ms"
+                f"{t_dfs * 1000:>7.1f} ms{t_dij * 1000:>8.1f} ms{mem / 1024:>8.0f} KB"
+            )
 
-        t0 = time.perf_counter()
-        bfs(g, 0)
-        t_bfs = time.perf_counter() - t0
 
-        t0 = time.perf_counter()
-        dfs(g, 0)
-        t_dfs = time.perf_counter() - t0
+# ======================================================================
+# 7. DESENHO (apresentação gráfica) – só precisa de: pip install matplotlib
+# ======================================================================
+def _rotulo_legivel(rot):
+    """Encurta rótulos de autômato: '0123456789' -> '0-9', 'eE' -> 'e,E'."""
+    if rot == DIGITOS:
+        return "0-9"
+    if rot == ".":
+        return "'.'"
+    if isinstance(rot, str) and len(rot) > 1:
+        return ",".join(rot)
+    return str(rot)
 
-        print(
-            f"{nome:<20}{t_build * 1000:>9.1f} ms{t_bfs * 1000:>7.1f} ms"
-            f"{t_dfs * 1000:>7.1f} ms{mem / 1024:>9.0f} KB"
-        )
+
+def _posicoes_circulo(chaves):
+    import math
+    n = max(len(chaves), 1)
+    return {c: (3 * math.cos(2 * math.pi * k / n + math.pi / 2),
+                3 * math.sin(2 * math.pi * k / n + math.pi / 2))
+            for k, c in enumerate(chaves)}
+
+
+def desenhar(g, arquivo="grafo.png", titulo=None, posicoes=None,
+             mostrar_pesos=True, mostrar=False, curvas=None):
+    """
+    Desenha Grafo, Digrafo, Multigrafo ou Hipergrafo e grava em 'arquivo' (PNG).
+      posicoes : dict chave -> (x, y); se None, os nós ficam num círculo.
+                 (no hipergrafo, também aceita o nome de uma hiperaresta)
+      mostrar_pesos : escreve o peso nas arestas sem rótulo (use False p/ amigos).
+      mostrar : se True, também abre a janela do matplotlib.
+      curvas : dict (origem, destino) -> curvatura, p/ desviar uma seta que
+               atravessaria outros nós (ex.: {("Leblon", "Botafogo"): -0.3}).
+    Convenções: seta = aresta dirigida; borda dupla = estado final (autômato);
+    arestas paralelas viram uma só seta com rótulos juntos; losango = hiperaresta.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyArrowPatch, Circle
+
+    chaves = list(g.nos)
+    pos = dict(posicoes) if posicoes else _posicoes_circulo(chaves)
+    for c in chaves:
+        if c not in pos:
+            raise KeyError(f"Sem posição para o nó {c!r}")
+
+    fig, ax = plt.subplots(figsize=(10, 7))
+    ax.set_aspect("equal")
+    ax.axis("off")
+    if titulo:
+        ax.set_title(titulo, fontsize=14, fontweight="bold")
+
+    def meia_largura(c):  # raio aproximado (em pontos) para a seta parar na borda
+        return 2.6 * len(str(g.nos[c].dado or c)) + 9
+
+    if isinstance(g, Hipergrafo):
+        nomes = g.arm.he.keys() if hasattr(g.arm, "he") else g.arm.nomes
+        for h in nomes:
+            membros = g.arm.membros(h)
+            if h in pos:  # posição manual da hiperaresta (opcional)
+                hx, hy = pos[h]
+            else:  # padrão: centro dos participantes
+                hx = sum(pos[m][0] for m in set(membros)) / len(set(membros))
+                hy = sum(pos[m][1] for m in set(membros)) / len(set(membros))
+            for m in set(membros):
+                ax.plot([hx, pos[m][0]], [hy, pos[m][1]], color="#555", lw=1.3, zorder=1)
+            ax.plot(hx, hy, "D", ms=15, mfc="#ffe8a3", mec="black", zorder=3)
+            ax.text(hx + 0.4, hy, f"{h} ({len(set(membros))})", ha="left", va="center",
+                    fontsize=9, style="italic", zorder=4,
+                    bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
+    else:
+        # agrupa arestas por par (origem, destino): paralelas viram um só traço
+        grupos = {}
+        for a in g.arm.arestas():
+            chave = (a.origem, a.destino) if g.direcionado else tuple(
+                sorted((a.origem, a.destino), key=str))
+            if a.rotulo is not None:
+                txt = _rotulo_legivel(a.rotulo)
+            elif mostrar_pesos:
+                txt = f"{a.peso:g}"
+            else:
+                txt = ""
+            grupos.setdefault(chave, []).append(txt)
+        for (o, d), textos in grupos.items():
+            txt = ", ".join(t for t in textos if t)
+            (x1, y1), (x2, y2) = pos[o], pos[d]
+            if o == d:  # laço: círculo do lado oposto ao dos outros vizinhos
+                import math
+                sx = sy = 0.0
+                for (p, q) in grupos:
+                    outro = q if p == o else p if q == o else None
+                    if outro is not None and outro != o:
+                        vx, vy = pos[outro][0] - x1, pos[outro][1] - y1
+                        norma = math.hypot(vx, vy) or 1.0
+                        sx += vx / norma
+                        sy += vy / norma
+                norma = math.hypot(sx, sy)
+                ux, uy = (-sx / norma, -sy / norma) if norma > 1e-6 else (0.0, 1.0)
+                ax.add_patch(Circle((x1 + 0.6 * ux, y1 + 0.6 * uy), 0.3,
+                                    fill=False, ec="#333", lw=1.4))
+                ax.text(x1 + 1.05 * ux, y1 + 1.05 * uy, txt, ha="center", va="center",
+                        fontsize=9, color="#a00")
+                continue
+            tem_volta = g.direcionado and (d, o) in grupos
+            rad = (curvas or {}).get((o, d), 0.22 if tem_volta else 0.0)
+            seta = FancyArrowPatch(
+                (x1, y1), (x2, y2), arrowstyle="-|>" if g.direcionado else "-",
+                mutation_scale=16, lw=1.4, color="#333",
+                connectionstyle=f"arc3,rad={rad}",
+                shrinkA=meia_largura(o), shrinkB=meia_largura(d), zorder=1)
+            ax.add_patch(seta)
+            if txt:
+                t = 0.5 if rad else 0.4  # rótulo mais perto da origem evita colisões
+                mx = x1 + t * (x2 - x1) + 0.5 * rad * (y2 - y1)
+                my = y1 + t * (y2 - y1) - 0.5 * rad * (x2 - x1)
+                ax.text(mx, my, txt, ha="center", va="center", fontsize=9, color="#a00",
+                        bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"), zorder=4)
+
+    for c in chaves:
+        n = g.nos[c]
+        x, y = pos[c]
+        if getattr(n, "final", False):  # borda dupla = estado de aceitação
+            ax.text(x, y, str(n.dado or c), ha="center", va="center", fontsize=11,
+                    color="none", zorder=2,
+                    bbox=dict(boxstyle="round,pad=0.75", fc="white", ec="black", lw=1.4))
+        forma = "square,pad=0.5" if isinstance(g, Hipergrafo) else "round,pad=0.5"
+        ax.text(x, y, str(n.dado or c), ha="center", va="center", fontsize=11, zorder=5,
+                bbox=dict(boxstyle=forma, fc="#d6e6ff", ec="black", lw=1.4))
+
+    xs = [p[0] for p in pos.values()]
+    ys = [p[1] for p in pos.values()]
+    ax.set_xlim(min(xs) - 1.5, max(xs) + 1.5)
+    ax.set_ylim(min(ys) - 1.5, max(ys) + 2.0)
+    fig.tight_layout()
+    fig.savefig(arquivo, dpi=150)
+    if mostrar:
+        plt.show()
+    plt.close(fig)
+    return arquivo
+
+
+POS_MAPA = {
+    "Centro": (0, 0), "Lapa": (2, -0.7), "Botafogo": (4.5, -1.2),
+    "Copacabana": (7, -1.2), "Ipanema": (9.5, -1.2), "Leblon": (12, -1.2),
+    "Maracana": (1.5, 2.5), "Tijuca": (4.5, 2.2),
+}
+CURVAS_MAPA = {("Leblon", "Botafogo"): -0.3}  # rua de mão única que contorna Copacabana/Ipanema
+POS_MER = {
+    "Aluno": (0, 4.5), "Professor": (-5.5, 0.5), "Semestre": (5.5, 0.5),
+    "Disciplina": (0, -3.5), "Sala": (5, -4.5),
+    "Cursa": (0, 1.3), "Leciona": (-1.6, -1.2), "Aula_em": (2.5, -4.0),
+}
+POS_AUTOMATO = {
+    "q0": (0, 1), "q1": (2, 2.6), "q3": (2, -0.6), "q2": (4, 1),
+    "q4": (6, 2.6), "q5": (6, -0.6), "q6": (8, 1), "q7": (10, 2.6), "q8": (10, -0.6),
+}
+
+
+def gerar_imagens(pasta="imagens"):
+    """Desenha as 4 aplicações e grava os PNG em 'pasta'. Retorna os caminhos."""
+    import os
+    os.makedirs(pasta, exist_ok=True)
+    g = Grafo()
+    for p in ["Ana", "Bruno", "Carla", "Davi", "Elisa", "Fabio", "Gil"]:
+        g.adicionar_no(p)
+    for a, b in [("Ana", "Bruno"), ("Ana", "Carla"), ("Bruno", "Davi"),
+                 ("Carla", "Davi"), ("Davi", "Elisa"), ("Elisa", "Fabio")]:
+        g.adicionar_aresta(a, b)
+    _, _, mapa = app_mapa_ruas()
+    caminhos = [
+        desenhar(g, os.path.join(pasta, "rede_amigos.png"),
+                 "Rede de amigos (Grafo)", mostrar_pesos=False,
+                 posicoes=_posicoes_circulo(
+                     ["Ana", "Bruno", "Davi", "Elisa", "Fabio", "Gil", "Carla"])),
+        desenhar(mapa, os.path.join(pasta, "mapa_ruas.png"),
+                 "Mapa de ruas (Dígrafo, peso = km)", POS_MAPA,
+                 curvas=CURVAS_MAPA),
+        desenhar(construir_automato(), os.path.join(pasta, "automato.png"),
+                 "Autômato de ponto flutuante (borda dupla = final)", POS_AUTOMATO),
+        desenhar(app_mer(), os.path.join(pasta, "mer.png"),
+                 "MER como hipergrafo (losango = relacionamento)", POS_MER),
+    ]
+    return caminhos
 
 
 # ======================================================================
@@ -661,7 +862,7 @@ if __name__ == "__main__":
     print("\n=== 2. Mapa de ruas (Digrafo, Dijkstra) ===")
     for arm in ARMAZENAMENTOS:
         d, c, g = app_mapa_ruas(arm)
-        assert d == 11.5
+        assert d == 12.5
         print(f"{arm:<18} Centro->Leblon: {d} km via {' -> '.join(c)}")
 
     print("\n=== 3. Autômato (Multigrafo direcionado) ===")
@@ -679,17 +880,31 @@ if __name__ == "__main__":
         ("--1", False),
         ("", False),
     ]
+    testes_enunciado = {  # só q8 final: exige expoente completo
+        "3.14": False, "-2.5e+10": True, ".5E3": True, "1e5": True,
+        "1.": False, "1.5e-3": True, "12e": False, "": False,
+    }
     for arm in ARMAZENAMENTOS:
         m = construir_automato(arm)
         res = {t: aceita(m, t) for t, _ in testes}
         for t, esperado in testes:
             assert res[t] == esperado, f"Falha em {arm} para {t!r}: {res[t]} != {esperado}"
+        m0 = construir_automato(arm, finais=FINAIS_ENUNCIADO)
+        for t, esperado in testes_enunciado.items():
+            assert aceita(m0, t) == esperado, f"[enunciado] {arm} {t!r}"
         print(f"{arm:<18}", res)
+    print("(também validado com FINAIS_ENUNCIADO = só q8)")
 
     print("\n=== 4. Hipergrafo (MER) em DOT ===")
     for arm in ["lista_arestas", "lista_incidencia", "matriz_incidencia"]:
         h = app_mer(arm)
-        print(arm, "-> vizinhos de Aluno:", [v for v, _, _ in h.vizinhos("Aluno")])
+        viz = [v for v, _, _ in h.vizinhos("Aluno")]
+        assert viz == ["Disciplina", "Professor", "Semestre"], viz
+        print(arm, "-> vizinhos de Aluno:", viz)
     print(app_mer().para_dot())
+    try:
+        print("\nImagens geradas:", gerar_imagens())
+    except ImportError:
+        print("\n(Para gerar as imagens: pip install matplotlib)")
 
     benchmark()
