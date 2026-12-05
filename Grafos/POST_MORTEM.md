@@ -3,11 +3,13 @@
 O projeto foi estruturado de forma modular para separar as representações de armazenamento da lógica de negócio dos grafos, dos algoritmos de busca e dos testes automatizados. Essa divisão garante baixo acoplamento e permite que qualquer algoritmo opere independentemente da estrutura de dados subjacente escolhida para guardar as relações.
 
 * **`testegrafos_melhorado.py` (Núcleo da Aplicação):**
+  
   * **Camada de Dados Básicos (`No` e `Aresta`):** Utiliza `__slots__` para otimizar a alocação de memória. `No` armazena a chave identificadora, uma referência ao registro de dado (`dado`) e o atributo booleano `final` (para estados de aceitação em autômatos). `Aresta` encapsula `origem`, `destino`, `peso` e `rotulo`.
   * **Camada de Armazenamento (`Armazenamento` e subclasses):** Implementa o padrão *Strategy* por meio da classe abstrata `Armazenamento`, definindo uma interface única (`adicionar_vertice`, `adicionar_aresta`, `vizinhos`, `arestas`) para as quatro representações exigidas: `ListaArestas`, `ListaAdjacencia`, `MatrizAdjacencia` e `MatrizIncidencia`.
   * **Camada de Abstração de Grafos (`GrafoBase`, `Grafo`, `Digrafo`, `Multigrafo` e `Hipergrafo`):** Define as regras topológicas de cada tipo de grafo (direção, laços, arestas paralelas e hiperarestas $n$-árias) e delega a persistência das ligações à estratégia de armazenamento instanciada, além de fornecer exportação gráfica via linguagem DOT (`para_dot`).
   * **Camada de Algoritmos (`bfs`, `dfs`, `caminho`, `dijkstra`):** Funções independentes que consomem apenas o método `.vizinhos()` dos grafos, permitindo executar os mesmos percursos em todas as representações.
   * **Camada de Aplicações e Benchmark:** Implementa os quatro cenários propostos no enunciado (rede de amizades, mapa de ruas ponderado, autômato finito para notação científica e diagrama MER via hipergrafo) e uma rotina de `benchmark` utilizando `time.perf_counter()` e `tracemalloc`.
+    
 * **`test_grafos.py` (Suíte de Testes Automatizados):** Módulo dedicado construído com `unittest`, responsável por validar regras de restrição estrutural, tratamento de exceções, consistência entre armazenamentos e casos de borda das aplicações.
 
 ---
