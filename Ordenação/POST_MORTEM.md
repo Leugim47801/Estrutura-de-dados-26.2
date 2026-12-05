@@ -14,12 +14,19 @@ ordenacao_externa/
 **Decisões de design:**
 
 * **Duas camadas, como pedido no enunciado.** A *Fase 1* (`gerar_runs`) divide o arquivo em *runs* do tamanho do buffer, ordena cada um em memória e grava em disco. A *Fase 2* (`mergesort_externo`) faz o merge dos runs, de dois em dois.
+  
 * **Divisão e conquista recursiva sobre os runs.** A lista de runs é dividida ao meio, cada metade é resolvida recursivamente (resulta em 1 run) e os dois resultados sofrem merge. O caso base é uma lista com 1 run.
+  
 * **Memória constante no merge.** `merge_dois_runs` mantém apenas **uma linha de cada run** em memória.
+  
 * **Chave comparável e consistente.** `extrair_chave` devolve uma tupla `(tipo, número, texto)`: valores numéricos são comparados como números, e textos como texto. A regra é a mesma em todos os runs.
+  
 * **Ordenação estável** em ambas as ordens (asc/desc).
+  
 * **Limpeza dos temporários.** Os runs de entrada são apagados logo após cada merge (disco ≈ 2N) e um `finally` remove a pasta temporária mesmo em caso de erro.
+  
 * **Leitura de CSV com o módulo `csv`** (`newline=''`), para suportar campos com vírgula e quebra de linha entre aspas.
+  
 * **Interface:** `ordenacao_externa(arquivo, coluna, ordem, saida, buffer_mb, ...)`, onde `coluna` pode ser nome ou posição (0-based) e `ordem` é `asc` ou `desc`.
 
 ---
@@ -32,12 +39,17 @@ Notação: **N** = número de registros; **M** = registros que cabem no buffer; 
 O projeto é funcional (sem classes). As estruturas usadas são:
 
 * **Lista Python (buffer):** guarda as linhas (listas de campos) do run atual em memória. É ordenada com `list.sort` (Timsort, estável), com `reverse=True` na ordem descendente.
+  
 * **Arquivos CSV temporários (runs):** representam as sequências ordenadas em memória secundária. São lidos e gravados de forma estritamente sequencial.
+  
 * **Tupla `(tipo, número, texto)` (chave de comparação):** números viram `(0, float, "")` e textos viram `(1, 0.0, texto)`. Isso garante que `"10" > "9"` e que a comparação entre runs seja coerente.
+  
 * **Pilha de recursão:** a profundidade é ⌈log₂ R⌉.
+  
 * **Contador (lista de 1 elemento):** dá nomes únicos aos arquivos intermediários de merge.
 
 ### 2.2. Descrição das Rotinas das Aplicações
+
 * **`resolver_coluna(cabecalho, coluna)`:** converte nome ou posição em índice e valida entradas inválidas (`ValueError`).
 * **`extrair_chave(linha, idx)`:** gera a chave comparável. Linha curta (sem a coluna) recebe chave vazia.
 * **`tamanho_estimado(linha)`:** estima os bytes em RAM de uma linha (texto + 120 bytes de sobrecarga de objetos Python).
@@ -60,11 +72,17 @@ O projeto é funcional (sem classes). As estruturas usadas são:
 ## 3. Problemas e Observações Durante o Desenvolvimento
 
 * **Comparação de números como texto:** ordenar a chave como string coloca `"10"` antes de `"9"`. Verificado: `sorted(['9','10','100','2','25'])` devolve `['10','100','2','25','9']`, enquanto a ordem numérica é `['2','9','10','25','100']`. Contornado com a chave `(tipo, número, texto)`.
+  
 * **Consistência da chave entre runs:** se cada run decidisse sozinho se a coluna é numérica, o merge produziria resultado errado sem avisar. A conversão é feita registro a registro, com regra fixa.
+  
 * **Estabilidade na ordem descendente:** `sort(reverse=True)` preserva a estabilidade, mas o merge descendente precisa usar `>=` (e o ascendente `<=`) para manter o empate saindo do run da esquerda.
+  
 * **CSV não é texto simples:** campos entre aspas podem ter vírgula e quebra de linha. Usar `split(',')` quebraria registros. Efeito colateral do módulo `csv`: a saída usa fim de linha CRLF.
+  
 * **Cabeçalho:** é lido uma vez, não entra nos runs e é escrito apenas no arquivo final.
+  
 * **Memória real vs. bytes em disco:** uma linha em Python ocupa bem mais RAM que seu texto; o buffer usa uma *estimativa*, então o limite é aproximado.
+  
 * **Resultados experimentais** (500.000 registros, 22,9 MB, chave `dre`, Python 3.12):
 
 | Buffer (MB) | Runs | Merges | Tempo total (s) |
@@ -89,7 +107,7 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 
 #### Log de Iteração e Prompts
 * **Prompt utilizado (Iteração 1):**
-  > Disponibilizarei um estudo dirigido apresentando um problema em que nos teremos que resolver atraves que um codigo no pyhon, preciso que vc analise o problema e faça um codigo para resolver-lo e tambem que me explica de forma compreensivel como é o problema e como vc conseguiu resolver e tambem fazer alguns pontos como esses  desenvolvimento da estrutura de dados utilizadas, divisão de módulos, descrição das rotinas e funções, complexidades de tempo e espaço, problemas e observações encontrados durante o desenvolvimento, e tambem uma conclusao sobre os resultados obtidos.
+  > Disponibilizarei um estudo dirigido apresentando um problema em que nos teremos que resolver atraves que um codigo no pyhon. Preciso que vc analise o problema e faça um codigo para resolver-lo e tambem que me explica de forma compreensivel como é o problema e como vc conseguiu resolver e tambem fazer alguns pontos como esses  desenvolvimento da estrutura de dados utilizadas, divisão de módulos, descrição das rotinas e funções, complexidades de tempo e espaço, problemas e observações encontrados durante o desenvolvimento, e tambem uma conclusao sobre os resultados obtidos.
   > O "problema a ser resolvido" está no PDF que eu te mandei junto com algumas coisas que eu ja havia falado
   >
   > *(anexo: PDF "Tarefa_09_-_Ordenacao.pdf" com a especificação da tarefa)*
@@ -142,26 +160,36 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 * **Eficiência:**
   * `extrair_chave` chama `float()` com `try/except` em cada comparação do sort. Com `ValueError` frequente (chave textual), o custo de exceções é alto.
   * O tamanho do buffer é uma estimativa (texto + 120 bytes/linha), não uma medição da memória real.
+    
 * **Complexidade:**
   * $O(N \log M)$ de tempo e $O(M)$ de espaço: correto e dentro do esperado para a Fase 1.
+    
 * **Segurança e Conformidade:**
   * **Falha encontrada:** `next(leitor)` não tem valor padrão. Em um arquivo **vazio (0 bytes)**, levanta `StopIteration`, que não é tratada pela interface (o `main` só captura `ValueError` e `OSError`), resultando em traceback para o usuário.
+    
   * Números convertidos para `float` perdem precisão acima de 2⁵³ (≈ 9×10¹⁵); inteiros muito longos (ex.: identificadores de 17+ dígitos) podem empatar indevidamente.
+    
   * Linhas em branco são descartadas silenciosamente, e linhas sem a coluna da chave recebem chave vazia sem aviso.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** arquivo vazio gera `StopIteration`; linhas sem a coluna da chave passam sem aviso.
+    
   * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: `next(leitor, None)` e levantar `ValueError("arquivo vazio")`; contar linhas sem chave e avisar ao final).
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** conversão `float()` repetida e perda de precisão em inteiros longos.
+    
   * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: tentar `int()` antes de `float()`; manter a chave já convertida junto da linha, evitando reconverter).
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: parametrizar `OVERHEAD_POR_LINHA` e documentar que o limite de memória é aproximado).
 
 #### Evidência de Testes
 * **Teste 1 — Muitos runs com buffer minúsculo:** 5.000 registros, buffer de 0,02 MB, ordem asc e desc, chave numérica. A saída foi igual a `sorted()` em memória. **OK.**
+  
 * **Teste 2 — Chave por posição, buffer grande e chave textual:** `--coluna "0"`, buffer de 64 MB (um único run) e coluna de texto com valores vazios e acentuados (`zé`). **OK.**
+  
 * **Teste 3 — Casos de borda:** arquivo só com cabeçalho e arquivo com 1 registro. **OK.** *(O arquivo totalmente vazio, de 0 bytes, **não está coberto** pelos testes atuais e é a falha apontada acima.)*
 
 ---
@@ -204,26 +232,36 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 #### Code Review Crítico
 * **Eficiência:**
   * **Ineficiência encontrada:** a cada iteração do laço, `extrair_chave` é chamada para **as duas linhas**, mas só uma delas mudou. A chave da linha que continua parada é recalculada (e reconvertida com `float()`) várias vezes. Dá para guardar `ka` e `kb` e recalcular só a chave da linha que avançou.
+    
   * Cada nível do merge relê e reescreve todo o CSV (parse + escrita pelo módulo `csv`), o que é custoso em CPU.
+    
 * **Complexidade:**
   * $O(n_a + n_b)$ de tempo e $O(1)$ de espaço: ótimo para um merge de dois fluxos. O custo extra é só constante (chave recalculada).
+    
 * **Segurança e Conformidade:**
   * Atende ao enunciado (percurso sequencial nos arquivos, gravando novo run) e é estável em ambas as ordens.
+    
   * Não há vazamento de recursos: os arquivos são abertos com `with`.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** não há tratamento de erro de I/O no merge (disco cheio, run removido). A exceção sobe até `ordenacao_externa`, onde o `finally` limpa os temporários.
+    
   * **Alteração realizada:** **[PREENCHER — GRUPO]** (ou justificar que o tratamento no nível superior é suficiente).
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** chave recalculada a cada iteração.
+    
   * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: calcular `ka`/`kb` uma vez ao ler cada linha e só recalcular a do lado que avançou).
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** **[PREENCHER — GRUPO]**
 
 #### Evidência de Testes
 * **Teste 1 — Estabilidade com chaves repetidas:** 3.000 registros com chaves de 0 a 9 (muitos empates), buffer minúsculo. A ordem relativa dos empates foi mantida. **OK.**
+  
 * **Teste 2 — Escala:** 300.000 registros, buffer de 2 MB (23 runs, 22 merges), ordem asc por `dre` e desc por `nota`. Resultados corretos. **OK.**
+  
 * **Teste 3 — Benchmark antes/depois da refatoração:** **[PREENCHER — GRUPO]** (rodar o benchmark com o `merge_dois_runs` original e com o refatorado, e comparar o tempo).
 
 ---
@@ -267,28 +305,40 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 #### Code Review Crítico
 * **Eficiência:**
   * **Ineficiência encontrada:** o último run é **copiado** para o arquivo de saída (`copyfileobj`), o que reescreve o arquivo inteiro uma vez a mais (+1 passada de I/O). Seria possível gravar o cabeçalho no próprio run final ou mover o arquivo.
+    
   * A pasta temporária fica ao lado do arquivo de saída; se aquele disco for pequeno, falha. Não há opção `--tmp-dir`.
+    
   * Como o merge é de pares, são $\log_2 R$ passadas sobre o disco (um merge k-way com heap faria $\log_k R$). Isso é exigência do enunciado, mas vale registrar.
+    
 * **Complexidade:**
   * $O(N \log R)$ de tempo e de I/O; pilha de recursão $O(\log R)$. Corresponde ao esperado, e os benchmarks confirmaram que menos runs implica menos tempo.
+    
 * **Segurança e Conformidade:**
   * Não há vazamento de arquivos: os runs de entrada são apagados após cada merge e o `finally` remove tudo, mesmo em erro (verificado: nenhuma pasta `runs_*` sobra após os testes).
+    
   * Atende ao enunciado: recursivo, fases de Divisão e Merge bem definidas, runs temporários apagados ao final.
+    
   * O arquivo de saída é aberto (e truncado) *antes* do merge terminar; se o programa falhar no meio, resta uma saída parcial só com o cabeçalho.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** saída parcial deixada em caso de falha; erro de disco cheio sem mensagem clara.
+  * 
   * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: escrever primeiro em arquivo temporário e renomear com `os.replace` só no sucesso).
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** cópia final do último run (+1 passada de I/O).
+    
   * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: `os.replace(final, saida)` com o cabeçalho já embutido, e parâmetro `--tmp-dir`).
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** **[PREENCHER — GRUPO]**
 
 #### Evidência de Testes
 * **Teste 1 — Sem temporários residuais:** `testar.py` verifica, após cada caso, que nenhuma pasta `runs_*` permaneceu. **OK nos 8 casos.**
+  
 * **Teste 2 — Comparação de memória:** mesmo arquivo de 500.000 registros. Em memória: pico ≈ 205 MB; externo com buffer de 2 MB: pico ≈ 18 MB. **Memória limitada pelo buffer, como projetado.**
+  
 * **Teste 3 — Falha no meio da execução:** **[PREENCHER — GRUPO]** (simular erro e verificar que não sobram temporários).
 
 ---
