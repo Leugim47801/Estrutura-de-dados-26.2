@@ -10,22 +10,29 @@ Estruturas Lineares/
 
 * **Decisões de design adotadas:**
   * **Hierarquia orientada a objetos com `ABC`:** `EstruturaLinear` centraliza atributos de estado (`inicio`, `fim`, `tamanho`, `capacidade`, `_ultimo_no`, `_ultima_chave`), validações de limite (`_checkOverflow`, `_checkUnderflow`, `_validaPosicao`), percurso por `_nos()` e ordenação, exigindo que as subclasses implementem apenas as operações que alteram ponteiros.
-  * **Chave flexível (`_chave`):** permite que os mesmos métodos de busca, remoção e ordenação funcionem tanto para objetos com atributo `.chave` (como `PalavraIndice` e `Pedido`) quanto para valores primitivos (`int`, `str`).
-  * **Dependências mínimas:** o núcleo da biblioteca usa apenas `abc` (`ABC`, `abstractmethod`), deixando `matplotlib` para visualização opcional em `EditorGeometrico.desenhar()` e `os`/`tempfile` apenas nos testes.
+    
+  * **Chave flexível (`_chave`):** Permite que os mesmos métodos de busca, remoção e ordenação funcionem tanto para objetos com atributo `.chave` (como `PalavraIndice` e `Pedido`) quanto para valores primitivos (`int`, `str`).
+    
+  * **Dependências mínimas:** O núcleo da biblioteca usa apenas `abc` (`ABC`, `abstractmethod`), deixando `matplotlib` para visualização opcional em `EditorGeometrico.desenhar()` e `os`/`tempfile` apenas nos testes.
 
 ---
 
 ## 2. Descrição das Estruturas, Rotinas e Complexidade (Tempo e Espaço)
 
 ### 2.1. Estruturas de Dados Implementadas
-* **`EstruturaLinear` (classe base abstrata):** define o contrato de inserção e remoção (`insereNoInicio`, `insereNoFim`, `insereNaPosicao`, `deletaDoInicio`, `deletaDoFim`, `deletaPosicao`), expõe `__len__`, `__iter__`, `__getitem__` e `__setitem__`, gerencia `OverflowError` e `IndexError`, implementa `consulta` e `consultaProximo` para chaves repetidas e fornece `swap` e `ordena` (*Bubble Sort* por troca de dados de nós vizinhos).
-* **`ListaEncadeadaSimples` (`NoSimples`):** cada nó mantém `dado` e `prox`. Além das operações básicas, implementa `concatenar` em $O(1)$ esvaziando a lista recebida, `separar` e `separarPorChave` para dividir a lista em uma posição de corte e `inserirListaEntre` para encaixar outra lista após uma posição.
-* **`ListaEncadeadaDupla` (`NoDuplo`):** cada nó mantém `dado`, `prox` e `ant`, permitindo `deletaDoFim` em $O(1)$ e suporte a `circular=True` por meio de `_fecharCiclo()` e `_abrirCiclo()` para manter `fim.prox is inicio` e `inicio.ant is fim` durante inserções, remoções, concatenações e cortes.
+* **`EstruturaLinear` (Classe Base Abstrata):** Define o contrato de inserção e remoção (`insereNoInicio`, `insereNoFim`, `insereNaPosicao`, `deletaDoInicio`, `deletaDoFim`, `deletaPosicao`), expõe `__len__`, `__iter__`, `__getitem__` e `__setitem__`, gerencia `OverflowError` e `IndexError`, implementa `consulta` e `consultaProximo` para chaves repetidas e fornece `swap` e `ordena` (*Bubble Sort* por troca de dados de nós vizinhos).
+  
+* **`ListaEncadeadaSimples` (`NoSimples`):** Cada nó mantém `dado` e `prox`. Além das operações básicas, implementa `concatenar` em $O(1)$ esvaziando a lista recebida, `separar` e `separarPorChave` para dividir a lista em uma posição de corte e `inserirListaEntre` para encaixar outra lista após uma posição.
+  
+* **`ListaEncadeadaDupla` (`NoDuplo`):** Cada nó mantém `dado`, `prox` e `ant`, permitindo `deletaDoFim` em $O(1)$ e suporte a `circular=True` por meio de `_fecharCiclo()` e `_abrirCiclo()` para manter `fim.prox is inicio` e `inicio.ant is fim` durante inserções, remoções, concatenações e cortes.
+  
 * **`FilaSimples` e `FilaDupla`:** `FilaSimples` herda de `ListaEncadeadaSimples` e expõe interface FIFO (`enfileirar`, `desenfileirar`, `frente`); `FilaDupla` herda de `ListaEncadeadaDupla` e expõe interface de *deque* (`enfileirarInicio`, `enfileirarFim`, `desenfileirarInicio`, `desenfileirarFim`, `frente`, `tras`).
 
 ### 2.2. Descrição das Rotinas das Aplicações
-* **Índice Invertido (`PalavraIndice` e `IndiceInvertido`):** usa uma `ListaEncadeadaSimples` de palavras (`PalavraIndice`), onde cada palavra mantém sua própria `ListaEncadeadaSimples` de tuplas `(num_linha, pos)`. `indexarArquivo` normaliza pontuação para espaços, converte para minúsculas e registra ocorrências; `buscar` consulta a palavra; `exibirIndice` ordena as palavras com `ordena()` e imprime as ocorrências.
-* **Editor de Figuras Geométricas Planas (`FiguraPlana` e `EditorGeometrico`):** cada `FiguraPlana` armazena seus vértices `[x, y]` em uma `ListaEncadeadaDupla` (`circular=True` quando `fechada=True`). Valida ausência de cruzamento próprio via `_temCruzamento()`, calcula `perimetro()`, aplica `transladar()` e `escalar()` sobre todos os vértices ou sobre um intervalo `inicio..fim`, une polígonos removendo duas arestas em `concatenarFigura()` e extruda lados em `sweepLado()`. `EditorGeometrico` gerencia a coleção de figuras em uma `ListaEncadeadaDupla`, oferecendo `criarFigura`, `figura`, `removerFigura`, `perimetro`, `concatenar`, `carregarArquivo` (`.txt`/`.csv`) e `desenhar`.
+* **Índice Invertido (`PalavraIndice` e `IndiceInvertido`):** Usa uma `ListaEncadeadaSimples` de palavras (`PalavraIndice`), onde cada palavra mantém sua própria `ListaEncadeadaSimples` de tuplas `(num_linha, pos)`. `indexarArquivo` normaliza pontuação para espaços, converte para minúsculas e registra ocorrências; `buscar` consulta a palavra; `exibirIndice` ordena as palavras com `ordena()` e imprime as ocorrências.
+  
+* **Editor de Figuras Geométricas Planas (`FiguraPlana` e `EditorGeometrico`):** Cada `FiguraPlana` armazena seus vértices `[x, y]` em uma `ListaEncadeadaDupla` (`circular=True` quando `fechada=True`). Valida ausência de cruzamento próprio via `_temCruzamento()`, calcula `perimetro()`, aplica `transladar()` e `escalar()` sobre todos os vértices ou sobre um intervalo `inicio..fim`, une polígonos removendo duas arestas em `concatenarFigura()` e extruda lados em `sweepLado()`. `EditorGeometrico` gerencia a coleção de figuras em uma `ListaEncadeadaDupla`, oferecendo `criarFigura`, `figura`, `removerFigura`, `perimetro`, `concatenar`, `carregarArquivo` (`.txt`/`.csv`) e `desenhar`.
+  
 * **Fila do Bandejão (`Pedido` e `SistemaBandejao`):** mantém a fila em uma `FilaSimples` e calcula o horário previsto de retirada dinamicamente pela fórmula `horaAtual + posicao * tempoMedio`. Assim, `desistir(dre)` e `atender(atraso, faltou)` atualizam automaticamente as previsões dos demais usuários sem necessidade de recalcular campo por campo.
 
 
