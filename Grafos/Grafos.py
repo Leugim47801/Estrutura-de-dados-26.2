@@ -4,12 +4,13 @@ Versão refinada a partir de testegrafos.py (corrigida: 12.5 km, finais do autô
 
 Organização do arquivo:
   1. Nó e Aresta (dados básicos)
-  2. Formas de ARMAZENAMENTO (lista de arestas, lista de adjacência,
+  2. Formas de Armazenamento (lista de arestas, lista de adjacência,
      matriz de adjacência, matriz de incidência)
   3. Classes de grafos: Grafo, Digrafo, Multigrafo e Hipergrafo
   4. Algoritmos: BFS, DFS, Dijkstra
-  5. Aplicações: rede de amigos, mapa de ruas, autômato, MER
-  6. Benchmark comparando os armazenamentos
+  5. Aplicações: Rede de amigos, Mapa de ruas, Autômato, MER
+  6. Benchmark Comparando os armazenamentos
+  7. Desenho: Representação gráfica do que foi produzido
 """
 from abc import ABC, abstractmethod
 from collections import deque
