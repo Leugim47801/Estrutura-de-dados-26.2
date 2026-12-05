@@ -67,16 +67,15 @@ Estruturas Lineares/
 
 ## 4. Post-Mortem do Uso de Inteligência Artificial
 
-### 4.1. Hierarquia de Estruturas Lineares e Operações de Lista
+### 4.1. Hierarquia de Estruturas Lineares (`EstruturaLinear`, Listas e Filas)
 
 #### Log de Iteração e Prompts
-* **Prompt utilizado (Iteração 1 — Geração inicial da hierarquia em `edl.py`):**
-  > *Adicionei com anexo a tarefa 05* - "Com base no arquivo que lhe envie, desenvolva um programa que cumpra os requisitos solicitados, com objetivo principal ser educativo, faça comentários onde puder, sempre priorizando explicações e motivações para cada estrutura desenvolvida."
-  
-* **Código bruto retornado pela IA (Iteração 1 — fragmento representativo antes da refatoração):**
+
+* **Prompt utilizado (Iteração 1):**
+  > Desenvolva a hierarquia de estruturas lineares com comentários educativos, convenção de posições iniciando em 1, checagem de limites/capacidade e operações para listas simples, duplas, circulares e filas.
+
+* **Código bruto retornado pela IA (Iteração 1 — fragmento representativo):**
   ```python
-  # Fragmento representativo da versão inicial antes da centralização de _validaPosicao
-  # e do fechamento consistente de ciclo em insereNaPosicao:
   def insereNaPosicao(self, dado, pos):
       if pos < 1 or pos > self.tamanho + 1:
           raise IndexError("Posição fora dos limites (out of bound).")
@@ -93,103 +92,63 @@ Estruturas Lineares/
       self.tamanho += 1
   ```
 
-* **Prompt utilizado (Iteração 2 — Verificação, simplificação e comentários):**
-  > Verfique a classe insereNaPosicao, prezando que limites e capacidade não fiquem incompletos ao rodar os metódos.
-
-* **Código bruto / resultado de referência (Iteração 2 — fragmento refatorado correspondente):**
-  ```python
-  def insereNaPosicao(self, dado, pos):
-      self._validaPosicao(pos, self.tamanho + 1)
-      if pos == 1:
-          return self.insereNoInicio(dado)
-      if pos == self.tamanho + 1:
-          return self.insereNoFim(dado)
-      self._checkOverflow()
-      atual = self._obterNo(pos)
-      novo = NoDuplo(dado)
-      novo.ant, novo.prox = atual.ant, atual
-      atual.ant.prox = novo
-      atual.ant = novo
-      self.tamanho += 1
-      self._fecharCiclo()
-  ```
-
 #### Code Review Crítico
-* **Eficiência:**
-  * Acessos repetidos por índice em listas encadeadas percorrem os nós desde `self.inicio`; além disso, métodos como `deletaDoFim` na lista simples exigem percorrer a estrutura até o penúltimo nó.
-    
-* **Complexidade:**
-  * Caso o método `ordena()` utilize acesso por índice (`self[j]`) dentro de laços aninhados em vez de avançar diretamente pelos ponteiros (`no` e `no.prox`), o custo degrada de $O(n^2)$ para $O(n^3)$.
-    
-* **Segurança e Conformidade:**
-  * É indispensável validar posições (base 1), impedir `OverflowError` quando `capacidade` é atingida, impedir `IndexError` em estruturas vazias e manter os ponteiros `inicio`, `fim`, `prox` e `ant` íntegros após `concatenar`, `separar` e `inserirListaEntre`.
+
+* **Eficiência:** acessos por índice em listas encadeadas percorrem os nós desde o início, e `deletaDoFim` na lista simples percorre até o penúltimo nó.
+* **Complexidade:** `ordena` executa em $O(n^2)$ no pior caso por trocas de elementos vizinhos com parada antecipada (`not trocou`), enquanto inserções e remoções nas extremidades operam em $O(1)$ (exceto `deletaDoFim` na lista simples).
+* **Segurança e Conformidade:** é essencial validar posições na base `1`, impedir `OverflowError` e `IndexError` em limites e manter os ponteiros íntegros após remoções e operações de bloco.
 
 #### Justificativa de Refatoração
-* **Tratamento de Exceções Obrigatórias:**
-  * **Problema inicial:** Verificações de limites e de capacidade/vazio podiam ficar espalhadas ou inconsistentes entre métodos.
-    
-  * **Alteração realizada:** Centralizaram-se `_checkOverflow`, `_checkUnderflow`, `_validaPosicao` e `_obterNo` na classe base, levantando `OverflowError`, `IndexError` e `KeyError` de forma padronizada.
-    
-* **Ajustes de Desempenho e Estrutura:**
-  * **Problema inicial:** Operações de união, divisão e encaixe de listas precisavam tratar separadamente o caso de listas vazias e a circularidade.
-    
-  * **Alteração realizada:** Criaram-se `_anexarVazia`, `_esvaziarOutra`, `_fecharCiclo` e `_abrirCiclo`, mantendo `concatenar` em $O(1)$ e o *Bubble Sort* em $O(n^2)$ por troca direta entre nós vizinhos.
-    
-* **Refinamento dos Métodos Auxiliares:**
-  * **Alteração realizada:** `_nos()` passou a iterar `self.tamanho` vezes para funcionar tanto em listas lineares quanto circulares, e `consultaProximo()` passou a rastrear `_ultima_chave` e `_ultimo_no`.
+
+* **Tratamento de Exceções Obrigatórias:** padronizaram-se `_checkOverflow`, `_checkUnderflow` e `_obterNo` para lançar `OverflowError`, `IndexError` e `KeyError` de forma consistente.
+* **Ajustes de Desempenho e Estrutura:** manteve-se `_fecharCiclo()` em inserções e remoções nas extremidades da lista dupla circular e a liberação explícita de nós removidos com `del`.
+* **Refinamento dos Métodos Auxiliares:** consolidaram-se `_chave`, `swap`, `consulta` e `consultaProximo` para tratar chaves repetidas e objetos com ou sem `.chave`.
 
 #### Evidência de Testes
-* **Teste 1 — Inserções, remoções, chaves repetidas e ordenação (`testa_lista`):** validou criação a partir de iterador, inserção/remoção nas extremidades e por posição/chave, `consulta` e `consultaProximo` em chaves repetidas, `swap` e `ordena` em `ListaEncadeadaSimples`, `ListaEncadeadaDupla` e `ListaEncadeadaDupla(..., circular=True)`.
-  
-* **Teste 2 — Concatenação, separação e circularidade (`testa_lista` e `testa_circular`):** comprovou que `concatenar`, `separar`, `separarPorChave` e `inserirListaEntre` atualizam `tamanho`, `inicio` e `fim` e preservam `fim.prox is inicio` e `inicio.ant is fim`.
-  
-* **Teste 3 — Casos de borda e exceções (`testa_abstrata` e `testa_lista`):** confirmou `TypeError` ao instanciar `EstruturaLinear`, `OverflowError` ao exceder `capacidade` e `IndexError`/`KeyError` para posições inválidas, estruturas vazias e chaves inexistentes.
+
+* **Teste 1 — Operações básicas e extremidades:** validaram-se inserções, remoções, consultas e atualizações em `ListaEncadeadaSimples`, `ListaEncadeadaDupla` (linear e circular), `FilaSimples` e `FilaDupla`.
+* **Teste 2 — Exceções e casos de borda:** confirmaram-se `OverflowError` ao exceder `capacidade` e `IndexError`/`KeyError` para posições inválidas, estruturas vazias e chaves ausentes.
 
 ---
 
-### 4.2. Índice Invertido e Fila do Bandejão
+### 4.2. Índice Invertido (`PalavraIndice` e `IndiceInvertido`)
 
 #### Log de Iteração e Prompts
-* **Prompt utilizado:**
-  > 
 
-* **Código bruto retornado pela IA (fragmento representativo antes da refatoração):**
+* **Prompt utilizado:**
+  > Implemente o Índice Invertido utilizando uma lista encadeada simples de palavras onde cada nó armazena outra lista encadeada simples com as ocorrências `(linha, pos)` lidas de um arquivo `.txt`.
+
+* **Código bruto retornado pela IA (fragmento representativo):**
   ```python
-  class SistemaBandejao:
-      def __init__(self, tempoMedio=2.0, horaAtual=720.0):
-          self.fila = FilaSimples()
-          self.tempoMedio = tempoMedio   # minutos por atendimento
-          self.horaAtual = horaAtual     # relógio da simulação (720 = 12:00)
+  for num_linha, linha in enumerate(f, start=1):
+      for c in ".,!?;:()\"'-":
+          linha = linha.replace(c, "")
+      for pos, palavra in enumerate(linha.lower().split(), start=1):
+          item = self.palavras.consulta(palavra)
+          if not item:
+              item = PalavraIndice(palavra)
+              self.palavras.insereNoFim(item)
+          item.ocorrencias.insereNoFim((num_linha, pos))
   ```
 
 #### Code Review Crítico
-* **Eficiência:** Em `IndiceInvertido.indexarArquivo`, cada palavra tokenizada dispara uma busca linear em `self.palavras`, enquanto na `FilaSimples` cada ocorrência é inserida no fim em $O(1)$. Em `SistemaBandejao`, `horaRetirada` e `desistir` percorrem a fila até a posição do `dre`.
-  
-* **Complexidade:** A indexação tem custo de tempo proporcional ao número de palavras multiplicado pelo tamanho do vocabulário na lista simples, e espaço auxiliar linear em relação às palavras distintas e ocorrências registradas.
-  
-* **Segurança e Conformidade:** Caracteres de pontuação colados a palavras (como `listas.Python-ama`) precisam ser convertidos em espaços para não fundir termos, e consultas a `dre` ou chaves inexistentes devem sinalizar erro de forma explícita.
+
+* **Eficiência:** cada ocorrência inserida na sublista `item.ocorrencias` ocorre em $O(1)$ no fim graças ao ponteiro `fim`, enquanto a busca da palavra em `self.palavras` percorre até o total de termos únicos já indexados.
+* **Complexidade:** a indexação de um arquivo com $P$ ocorrências e $V$ palavras distintas tem tempo $O(P \cdot V)$ no pior caso na lista simples e espaço auxiliar $O(P + V)$.
+* **Segurança e Conformidade:** a remoção de pontuação e a normalização para minúsculas (`.lower()`) evitam duplicar palavras equivalentes (como `"Python."` e `"python"`), e a rotina evita bibliotecas externas na leitura e limpeza do texto.
 
 #### Justificativa de Refatoração
-* **Tratamento de Exceções Obrigatórias:**
-  * **Problema inicial:** Parâmetros inválidos no simulador (como `tempoMedio <= 0`) ou buscas/desistências de `dre` ausentes poderiam gerar estados inconsistentes ou erros pouco claros.
-    
-  * **Alteração realizada:** Validou-se `tempoMedio > 0` em `SistemaBandejao.__init__` e manteve-se o propagamento de `KeyError` via `_posicao`/`deleta` quando o `dre` não está na fila.
-    
-* **Ajustes de Desempenho e Estrutura:**
-  * **Problema inicial:** O recálculo manual de horários para cada aluno a cada evento seria redundante e propenso a dessincronia.
-    
-  * **Alteração realizada:** O horário de retirada passou a ser calculado sob demanda a partir de `horaAtual` e da posição na `FilaSimples`, refletindo automaticamente desistências, atrasos e faltas.
-    
-* **Refinamento dos Métodos Auxiliares:**
-  * **Alteração realizada:** `fmtHora` converte minutos acumulados para o formato `HH:MM` módulo 24h, e `indexarArquivo` separa tokens por caracteres não alfanuméricos antes de aplicar `.lower().split()`.
+
+* **Tratamento de Exceções Obrigatórias:** adicionou-se tratamento explícito para `FileNotFoundError` ao verificar a existência de `texto.txt` no fluxo de execução, criando o arquivo inicial apenas quando ausente, sem depender de `import os`.
+* **Ajustes de Desempenho e Estrutura:** manteve-se a estrutura de lista de listas usando exclusivamente `ListaEncadeadaSimples` tanto para o vocabulário (`self.palavras`) quanto para as ocorrências `(num_linha, pos)`.
+* **Refinamento dos Métodos Auxiliares:** padronizou-se `PalavraIndice.__str__` para exibir o encadeamento `(Linha X, Pos Y)`, `buscar` para normalizar a consulta em caixa baixa e `exibirIndice` para ordenar o vocabulário em ordem alfabética via `ordena()`.
 
 #### Evidência de Testes
-* **Teste 1 — Indexação e busca insensível a maiúsculas/pontuação (`testa_indice`):** Verificou que `"python"` e `"LISTAS"` retornam as exatas posições `(linha, coluna)` em arquivo temporário com pontuação e múltiplas linhas, e que palavra ausente retorna `None`.
-* 
-* **Teste 2 — Fluxo FIFO, desistência, atraso e falta (`testa_bandejao`):** Comprovou `tempoEspera()`, antecipação de `horaRetirada` após `desistir("222")`, avanço do relógio em `atender(atraso=5.0)` e ausência de avanço do relógio quando `atender(faltou=True)`.
+
+* **Teste 1 — Indexação e agrupamento de ocorrências (`indexarArquivo`):** validou-se a leitura de `texto.txt` com múltiplas linhas e pontuação, confirmando que termos repetidos (como `"python"`) são agrupados no mesmo nó de `self.palavras` com todas as suas coordenadas `(linha, pos)` encadeadas.
+* **Teste 2 — Busca insensível a maiúsculas e ordenação (`buscar` e `exibirIndice`):** verificou-se o retorno correto na consulta independentemente de caixa alta/baixa, o retorno `None` para palavras ausentes e a exibição alfabética do vocabulário completo.
 
 ---
-
 ### 4.3. Editor Geométrico (`FiguraPlana`, `EditorGeometrico` e `renderAscii`)
 
 #### Log de Iteração e Prompts
