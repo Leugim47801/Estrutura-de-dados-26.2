@@ -903,8 +903,17 @@ if __name__ == "__main__":
         print(arm, "-> vizinhos de Aluno:", viz)
     print(app_mer().para_dot())
     try:
-        print("\nImagens geradas:", gerar_imagens())
+        caminhos_imagens = gerar_imagens()
+        print("\nImagens geradas:", caminhos_imagens)
+        
+        # Bloco adicionado para fazer o display das imagens geradas
+        from IPython.display import Image, display
+        print("\n=== Exibindo as imagens geradas ===")
+        for caminho_img in caminhos_imagens:
+            print(f"\nImagem: {caminho_img}")
+            display(Image(caminho_img))
+            
     except ImportError:
-        print("\n(Para gerar as imagens: pip install matplotlib)")
+        print("\n(Para gerar e exibir as imagens: pip install matplotlib)")
 
     benchmark()
