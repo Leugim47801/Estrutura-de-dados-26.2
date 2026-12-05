@@ -1,7 +1,7 @@
 
 ## 1. Arquitetura e Divisão de Módulos
 
-O projeto está organizado na pasta "Estruturas Hierárquicas", que contém três itens: ABB_SBD, que está vazio; abbsbd.py, que contém a implementação do programa; e POST_MORTEM.md, destinado ao relatório de análise crítica do desenvolvimento.
+O projeto está organizado na pasta "Estruturas Hierárquicas", que contém dois itens: abbsbd.py, que contém a implementação do programa; e este POST_MORTEM.md, destinado ao relatório de análise crítica do desenvolvimento.
 
 A implementação foi concentrada no arquivo abbsbd.py, que reúne as classes e funções necessárias para o funcionamento do projeto. Apesar de estarem no mesmo arquivo, as funcionalidades foram organizadas em partes distintas, separando a implementação da Árvore Binária de Busca, o gerenciamento do arquivo de registros e o catálogo de índices do sistema.
 
@@ -9,6 +9,12 @@ Essa organização permite distinguir as responsabilidades de cada componente: a
 
 A decisão de manter a implementação em um único arquivo simplificou a integração entre as estruturas e concentrou o desenvolvimento em um local, embora uma divisão em módulos separados pudesse facilitar a manutenção e a expansão do projeto.
 
+
+```text
+Estruturas Hierárquicas/
+├── abbsdb.py          
+└── POST_MORTEM.md
+```
 ---
 
 ## 2. Descrição das Estruturas, Rotinas e Complexidade (Tempo e Espaço)
