@@ -649,16 +649,31 @@ class IndiceInvertido:
 # ==============================================================================
 class FiguraPlana:
     def __init__(self, nome, pontos, fechada=True):
-        self.chave = nome        # Nome da figura (usado como chave de busca/remoção)
-        self.fechada = fechada   # Se True, o último vértice liga de volta ao primeiro
-        # Cada nó guarda uma lista mutável [x, y] para facilitar alterações de posição
-        self.vertices = ListaEncadeadaDupla([[float(x), float(y)] for x, y in pontos], circular=fechada)
+        if len(pontos) < (3 if fechada else 2):
+            raise ValueError("Quantidade insuficiente de pontos para formar a figura.")
+        self.chave = nome
+        self.fechada = fechada
+        self.vertices = ListaEncadeadaDupla(
+            [[float(x), float(y)] for x, y in pontos],
+            circular=fechada,
+        )
+
+    def _no_na_posicao(self, pos):
+        if pos < 1 or pos > len(self.vertices):
+            raise IndexError("Posição de vértice fora dos limites.")
+        return self.vertices._obterNo(pos)
+
+    def _validar_intervalo(self, inicio, fim):
+        n = len(self.vertices)
+        if fim is None:
+            fim = n
+        if inicio < 1 or fim > n or inicio > fim:
+            raise IndexError("Intervalo de vértices inválido.")
+        return inicio, fim
 
     def perimetro(self):
-        """Soma a distância euclidiana entre cada par de vértices consecutivos."""
         total = 0.0
         atual = self.vertices.inicio
-        # Figura fechada tem 'n' lados; figura aberta tem 'n - 1' lados
         arestas = len(self.vertices) if self.fechada else len(self.vertices) - 1
         for _ in range(arestas):
             p1, p2 = atual.dado, atual.prox.dado
@@ -666,58 +681,79 @@ class FiguraPlana:
             atual = atual.prox
         return total
 
-    def transladar(self, xv, yv, inicio=1, fim=None):
-        """Desloca todos os vértices (ou apenas do índice 'inicio' até 'fim') por (xv, yv)."""
-        fim = fim or len(self.vertices)
-        for i in range(inicio, fim + 1):
-            p = self.vertices[i]
-            p[0] += xv
-            p[1] += yv
+    def editarVertice(self, pos, x, y):
+        """Altera um único vértice (posição base 1)."""
+        no = self._no_na_posicao(pos)
+        no.dado[0] = float(x)
+        no.dado[1] = float(y)
 
-    def escalar(self, fator):
-        """Amplia ou reduz a figura em relação ao seu centro geométrico (centroide)."""
+    def transladar(self, xv, yv, inicio=1, fim=None):
+        """Desloca um vértice (inicio == fim), uma subsequência ou a figura toda."""
+        ini, end = self._validar_intervalo(inicio, fim)
+        no = self._no_na_posicao(ini)
+        for _ in range(ini, end + 1):
+            no.dado[0] += xv
+            no.dado[1] += yv
+            no = no.prox
+
+    def escalar(self, fator, inicio=1, fim=None):
+        """Aplica escala em torno do centroide na figura toda ou em um intervalo."""
+        if fator <= 0:
+            raise ValueError("O fator de escala deve ser maior que zero.")
         n = len(self.vertices)
-        cx = sum(p[0] for p in self.vertices) / n  # Média de X
-        cy = sum(p[1] for p in self.vertices) / n  # Média de Y
-        for p in self.vertices:
-            p[0] = cx + (p[0] - cx) * fator
-            p[1] = cy + (p[1] - cy) * fator
+        cx = sum(p[0] for p in self.vertices) / n
+        cy = sum(p[1] for p in self.vertices) / n
+
+        ini, end = self._validar_intervalo(inicio, fim)
+        no = self._no_na_posicao(ini)
+        for _ in range(ini, end + 1):
+            no.dado[0] = cx + (no.dado[0] - cx) * fator
+            no.dado[1] = cy + (no.dado[1] - cy) * fator
+            no = no.prox
 
     def concatenarFigura(self, aresta1, outra, aresta2):
         """
-        Une duas figuras removendo as duas arestas adjacentes (aresta1 e aresta2)
-        e religando os ponteiros das extremidades para formar um único polígono.
+        Une duas figuras fechadas removendo aresta1 (de self) e aresta2 (de outra)
+        e religando os ponteiros para formar um único polígono.
         """
-        no1_a = self.vertices._obterNo(aresta1)
+        if not (self.fechada and outra.fechada):
+            raise ValueError("A concatenação exige duas figuras fechadas.")
+        if outra is self:
+            raise ValueError("Não é possível concatenar uma figura com ela mesma.")
+        if len(self.vertices) < 3 or len(outra.vertices) < 3:
+            raise ValueError("Figuras precisam ter ao menos 3 vértices para concatenar.")
+
+        no1_a = self._no_na_posicao(aresta1)
         no1_b = no1_a.prox
-        no2_a = outra.vertices._obterNo(aresta2)
+        no2_a = outra._no_na_posicao(aresta2)
         no2_b = no2_a.prox
 
-        # Liga as pontas externas da figura 1 com as da figura 2 (apagando o lado interno)
-        no1_a.prox, no2_b.ant = no2_b, no1_a
-        no2_a.prox, no1_b.ant = no1_b, no2_a
+        no1_a.prox = no2_b
+        no2_b.ant = no1_a
+        no2_a.prox = no1_b
+        no1_b.ant = no2_a
 
-        self.vertices.inicio, self.vertices.fim = no1_a, no1_b
+        self.vertices.inicio = no1_a
         self.vertices.tamanho += len(outra.vertices)
         self.vertices._fecharCiclo()
+        self.vertices.fim = self.vertices.inicio.ant
+
+        outra.vertices.inicio = None
+        outra.vertices.fim = None
+        outra.vertices.tamanho = 0
 
     def sweepLado(self, aresta, trajetoria):
-        """
-        Desliza o lado escolhido (vértices pA e pB) ao longo dos pontos de 'trajetoria'.
-        Cria os vértices intermediários de ida (acompanhando pA) e volta (acompanhando pB).
-        """
-        noA = self.vertices._obterNo(aresta)
+        if len(trajetoria) < 2:
+            raise ValueError("A trajetória do sweep precisa de ao menos 2 pontos.")
+        noA = self._no_na_posicao(aresta)
         noB = noA.prox
-        pA, pB = list(noA.dado), list(noB.dado)  # Copia as coordenadas originais do lado
+        pA, pB = list(noA.dado), list(noB.dado)
 
-        # Calcula quanto cada ponto da trajetória anda em relação ao ponto inicial dela
         desloc = [(x - trajetoria[0][0], y - trajetoria[0][1]) for x, y in trajetoria[1:]]
+        novos = [NoDuplo([pA[0] + dx, pA[1] + dy]) for dx, dy in desloc] + [
+            NoDuplo([pB[0] + dx, pB[1] + dy]) for dx, dy in reversed(desloc)
+        ]
 
-        # Monta os novos nós: primeiro os pontos do lado A indo, depois os do lado B voltando
-        novos = [NoDuplo([pA[0] + dx, pA[1] + dy]) for dx, dy in desloc] + \
-                [NoDuplo([pB[0] + dx, pB[1] + dy]) for dx, dy in reversed(desloc)]
-
-        # Encaixa todos os novos nós entre noA e noB
         cursor = noA
         for novo in novos:
             novo.ant, novo.prox = cursor, cursor.prox
@@ -726,17 +762,97 @@ class FiguraPlana:
             cursor = novo
             self.vertices.tamanho += 1
 
-        if noB == self.vertices.inicio:
-            self.vertices.fim = noB.ant
-        self.vertices._fecharCiclo()
+        if self.vertices.circular:
+            self.vertices._fecharCiclo()
+            self.vertices.fim = self.vertices.inicio.ant
 
+    def renderAscii(self, titulo=None, largura=56, altura=18, cor="verde", destaques=None):
+        """Gera uma grade 2D proporcional com linhas ortogonais nítidas e destaque em 'O'."""
+        paleta = {
+            "verde": "\033[92m",
+            "azul": "\033[94m",
+            "ciano": "\033[96m",
+            "amarelo": "\033[93m",
+            "nenhuma": "",
+        }
+        c_base = paleta.get(cor, "")
+        c_dest = "\033[93m"
+        reset = "\033[0m" if (c_base or c_dest) else ""
+
+        pts = [[p[0], p[1]] for p in self.vertices]
+        if not pts:
+            return f"{titulo or self.chave}: (vazia)"
+
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        min_x, max_x = min(xs), max(xs)
+        min_y, max_y = min(ys), max(ys)
+
+        escala_x = (max_x - min_x) / max(1, largura - 1) if max_x != min_x else 1.0
+        escala_y = ((max_y - min_y) / max(1, altura - 1)) * 1.8 if max_y != min_y else 1.0
+        escala = max(escala_x, escala_y, 1e-6)
+
+        grade = [[" " for _ in range(largura)] for _ in range(altura)]
+        cores = [["" for _ in range(largura)] for _ in range(altura)]
+
+        def celula(x, y):
+            col = int((x - min_x) / escala)
+            lin = (altura - 1) - int((y - min_y) / escala)
+            col = max(0, min(largura - 1, col))
+            lin = max(0, min(altura - 1, lin))
+            return lin, col
+
+        def linha_segmento(p1, p2):
+            l1, c1 = celula(p1[0], p1[1])
+            l2, c2 = celula(p2[0], p2[1])
+            passos = max(abs(l2 - l1), abs(c2 - c1), 1)
+
+            if l1 == l2:
+                traco = "-"
+            elif c1 == c2:
+                traco = "|"
+            else:
+                traco = "·"
+
+            for i in range(passos + 1):
+                t = i / passos
+                l = round(l1 + (l2 - l1) * t)
+                c = round(c1 + (c2 - c1) * t)
+                if grade[l][c] == " ":
+                    grade[l][c] = traco
+                    cores[l][c] = c_base
+
+        total = len(pts)
+        n_arestas = total if self.fechada else max(0, total - 1)
+        for i in range(n_arestas):
+            linha_segmento(pts[i], pts[(i + 1) % total])
+
+        marcados = set(destaques or [])
+        for x, y in pts:
+            l, c = celula(x, y)
+            chave_pt = (round(x, 2), round(y, 2))
+            if chave_pt in marcados:
+                grade[l][c] = "O"
+                cores[l][c] = c_dest
+            else:
+                grade[l][c] = "#"
+                cores[l][c] = c_base
+
+        cab = titulo or f"{self.chave} [x:{min_x:.1f}..{max_x:.1f}, y:{min_y:.1f}..{max_y:.1f}]"
+        linhas_out = [f"--- {cab} ---"]
+        for l in range(altura):
+            corpo = "".join(
+                f"{cores[l][c]}{grade[l][c]}{reset}" if cores[l][c] else grade[l][c]
+                for c in range(largura)
+            )
+            linhas_out.append(f"|{corpo}|")
+        linhas_out.append("-" * (largura + 2))
+        return "\n".join(linhas_out)
     def __str__(self):
         pts = " -> ".join(f"({p[0]:.1f},{p[1]:.1f})" for p in self.vertices)
         return f"{self.chave} [Perímetro={self.perimetro():.2f}]: {pts}"
-
-
+        
 class EditorGeometrico:
-    """Gerencia uma lista encadeada dupla de figuras planas."""
     def __init__(self):
         self.figuras = ListaEncadeadaDupla()
 
@@ -745,17 +861,79 @@ class EditorGeometrico:
         self.figuras.insereNoFim(fig)
         return fig
 
-    def carregarArquivo(self, caminho):
-        """Lê figuras de um arquivo .txt/.csv no formato: Nome;x1,y1;x2,y2;..."""
-        with open(caminho, "r", encoding="utf-8") as f:
-            for linha in f:
-                partes = linha.strip().split(";")
-                if len(partes) >= 3:
-                    pts = [[float(v) for v in par.split(",")] for par in partes[1:]]
-                    # Se o último ponto for igual ao primeiro, fecha a figura automaticamente
-                    self.criarFigura(partes[0], pts, fechada=(pts[0] == pts[-1]))
+    def figura(self, nome):
+        fig = self.figuras.consulta(nome)
+        if fig is None:
+            raise KeyError(f"Figura '{nome}' não encontrada.")
+        return fig
 
+    def removerFigura(self, nome):
+        return self.figuras.deleta(nome)
 
+    def editarVertice(self, nome, pos, x, y):
+        self.figura(nome).editarVertice(pos, x, y)
+
+    def transladar(self, nome, xv, yv, inicio=1, fim=None):
+        self.figura(nome).transladar(xv, yv, inicio, fim)
+
+    def escalar(self, nome, fator, inicio=1, fim=None):
+        self.figura(nome).escalar(fator, inicio, fim)
+
+    def concatenar(self, nome1, aresta1, nome2, aresta2):
+        fig1 = self.figura(nome1)
+        fig2 = self.figura(nome2)
+        antes_fig2 = {(round(p[0], 2), round(p[1], 2)) for p in fig2.vertices}
+
+        print(fig1.renderAscii(f"Antes - {nome1}", cor="azul"))
+        print(fig2.renderAscii(f"Antes - {nome2}", cor="ciano"))
+
+        fig1.concatenarFigura(aresta1, fig2, aresta2)
+        self.removerFigura(nome2)
+
+        print(
+            fig1.renderAscii(
+                f"Depois - {nome1} (amarelo 'O' = vértices vindos de {nome2})",
+                cor="verde",
+                destaques=antes_fig2,
+            )
+        )
+    def testa_edicao_figuras():
+        ed = EditorGeometrico()
+        ed.criarFigura("Q1", [(0, 0), (2, 0), (2, 2), (0, 2)])
+        ed.criarFigura("Q2", [(3, 0), (5, 0), (5, 2), (3, 2)])
+
+        # 1. Ponto individual
+        ed.editarVertice("Q1", 1, 1, 1)
+        assert tuple(ed.figura("Q1").vertices[1]) == (1.0, 1.0)
+        ed.editarVertice("Q1", 1, 0, 0)  # restaura (0, 0)
+
+        # 2. Subsequência (vértices 3 e 4 deslocados em +1 no X)
+        ed.transladar("Q1", 1.0, 0.0, inicio=3, fim=4)
+        assert tuple(ed.figura("Q1").vertices[2]) == (2.0, 0.0)
+        assert tuple(ed.figura("Q1").vertices[3]) == (3.0, 2.0)
+        assert tuple(ed.figura("Q1").vertices[4]) == (1.0, 2.0)
+
+        # 3. Escala da figura inteira (fator 2 dobra o perímetro)
+        ed.criarFigura("Unit", [(0, 0), (1, 0), (1, 1), (0, 1)])
+        per_antes = ed.figura("Unit").perimetro()
+        ed.escalar("Unit", 2.0)
+        assert abs(ed.figura("Unit").perimetro() - per_antes * 2.0) < 1e-6
+
+        # 4. Concatenação e circularidade
+        ed.concatenar("Q1", 2, "Q2", 4)
+        q1 = ed.figura("Q1")
+        assert len(q1.vertices) == 8
+        assert q1.vertices.fim.prox is q1.vertices.inicio
+        assert q1.vertices.inicio.ant is q1.vertices.fim
+        try:
+            ed.figura("Q2")
+            assert False, "Q2 deveria ter sido removida após concatenar"
+        except KeyError:
+            pass
+
+    # 5. Visualização 2D em texto
+        desenho = q1.renderAscii("Teste 2D", cor="nenhuma")
+        assert isinstance(desenho, str) and "--- Teste 2D ---" in desenho
 # ==============================================================================
 # 7. APLICAÇÃO 3: FILA DO BANDEJÃO
 # Usa FilaSimples (FIFO) onde cada nó guarda um objeto Pedido.
@@ -821,7 +999,9 @@ class SistemaBandejao:
 # 8. TESTE VISUAL DIRETO
 # ==============================================================================
 if __name__ == "__main__":
+    
     print("=== 1. ÍNDICE INVERTIDO ===")
+    
    # with open("texto.txt", "w", encoding="utf-8") as f:
     #    f.write("Estrutura de dados em Python.\nPython usa listas encadeadas.")
     #idx = IndiceInvertido()
@@ -844,18 +1024,37 @@ if __name__ == "__main__":
     indice = IndiceInvertido()
     indice.indexarArquivo(caminho_txt)
     indice.exibirIndice()
+    
     print("\n=== 2. EDITOR GEOMÉTRICO ===")
+    
     ed = EditorGeometrico()
     q1 = ed.criarFigura("Quad1", [(0, 0), (2, 0), (2, 2), (0, 2)])
     q2 = ed.criarFigura("Quad2", [(3, 0), (5, 0), (5, 2), (3, 2)])
+    # Guarda os vértices de Quad2 antes de concatenar para destacar em amarelo ('O')
+    vertices_q2 = {(round(p[0], 2), round(p[1], 2)) for p in q2.vertices}
+
+    print(q1.renderAscii("Quad1 antes", cor="azul"))
+    print(q2.renderAscii("Quad2 antes", cor="ciano"))
+
     q1.concatenarFigura(2, q2, 4)
     print("Concatenação (8 vértices):", q1)
+    print(
+        q1.renderAscii(
+            "Quad1 após concatenação ('O' = de Quad2)",
+            cor="verde",
+            destaques=vertices_q2,
+        )
+    )
 
     q3 = ed.criarFigura("QuadSweep", [(0, 0), (2, 0), (2, 2), (0, 2)])
+    print(q3.renderAscii("QuadSweep antes", cor="azul"))
     q3.sweepLado(2, [(2, 0), (4, 2), (6, 0)])
     print("Sweep:", q3)
+    print(q3.renderAscii("QuadSweep após sweep", cor="verde"))
+
 
     print("\n=== 3. FILA DO BANDEJÃO ===")
+    
     band = SistemaBandejao(tempoMedio=3.0, horaAtual=720.0)
     band.entrar("111", "Ana")
     band.entrar("222", "Bruno")
