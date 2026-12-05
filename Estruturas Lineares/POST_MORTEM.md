@@ -163,17 +163,22 @@ Estruturas Lineares/
 
 ---
 
-### 4.3. Editor Geométrico (`FiguraPlana` e `EditorGeometrico`)
+### 4.3. Editor Geométrico (`FiguraPlana`, `EditorGeometrico` e `renderAscii`)
 
 #### Log de Iteração e Prompts
-* **Prompt utilizado:**
-  > 
+* **Prompt utilizado (Iteração 1 — Edição de figuras, translação, escala e concatenação):**
+  > Para as funções de edição das figuras, permitir tanto a alteração de um ponto (vértice) individual, como de uma subsequência de pontos (vértices consecutivos), ou da figura toda. Permita ao menos: a. Translações, ou deslocamento, por um “vetor” de translação (xv,yv) dado b. Escala (ampliação e redução) da figura por um dado fator de escala. c. Concatenação de duas figuras planas por um par de vértices consecutivo... A parte de edição de figuras está realizando bem estas funções definidas?
 
-* **Código bruto retornado pela IA (fragmento representativo antes da refatoração):**
+* **Código bruto retornado pela IA (Iteração 1 — fragmento representativo antes da refatoração):**
   ```python
+  def transladar(self, xv, yv, inicio=1, fim=None):
+      fim = fim or len(self.vertices)
+      for i in range(inicio, fim + 1):
+          p = self.vertices[i]
+          p[0] += xv
+          p[1] += yv
+
   def concatenarFigura(self, aresta1, outra, aresta2):
-      if not (self.fechada and outra.fechada):
-          raise ValueError("Concatenação exige figuras fechadas.")
       no1_a = self.vertices._obterNo(aresta1)
       no1_b = no1_a.prox
       no2_a = outra.vertices._obterNo(aresta2)
@@ -182,30 +187,49 @@ Estruturas Lineares/
       no1_a.prox, no2_b.ant = no2_b, no1_a
       no2_a.prox, no1_b.ant = no1_b, no2_a
 
+      self.vertices.inicio, self.vertices.fim = no1_a, no1_b
       self.vertices.tamanho += len(outra.vertices)
-      self.vertices.fim = self.vertices.inicio.ant
-      outra.vertices.inicio = outra.vertices.fim = None
-      outra.vertices.tamanho = 0
+      self.vertices._fecharCiclo()
   ```
 
+* **Prompt utilizado (Iteração 2 — Visualização 2D no terminal e traçado ortogonal):**
+  > implemente uma visualização bidimensional com o modelo de renderização ASCII
+
+* **Código bruto retornado pela IA (Iteração 2 — fragmento representativo antes do ajuste final):**
+  ```python
+  def renderAscii(self, titulo=None, largura=40, altura=12, cor="verde", destaques=None):
+    pts = [[p[0], p[1]] for p in self.vertices]
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    dx = (max_x - min_x) if max_x != min_x else 1.0
+    dy = (max_y - min_y) if max_y != min_y else 1.0
+    grade = [[" " for _ in range(largura)] for _ in range(altura)]
+    # ... interpolação independente em dx e dy com traço único "·" ...
+
 #### Code Review Crítico
-* **Eficiência:** transformações sobre intervalos (`transladar` e `escalar`) percorrem apenas os nós solicitados em `inicio..fim`, enquanto `concatenarFigura` religa os ponteiros diretamente sem copiar a estrutura.
-* **Complexidade:** a verificação de cruzamentos `_temCruzamento` avalia pares de arestas não adjacentes em tempo quadrático no número de lados, enquanto `perimetro`, `transladar` e `escalar` operam em tempo linear no número de vértices.
-* **Segurança e Conformidade:** figuras com autointerseção (`_temCruzamento`) devem levantar `ValueError`; concatenação exige figuras fechadas e não deve unir uma figura a ela mesma; `sweepLado` exige trajetória com ao menos dois pontos; e leitura de arquivo deve descartar o vértice repetido quando o último ponto coincide com o primeiro em figura fechada.
+* **Eficiência:**
+  * Aplicar `transladar` e `escalar` apenas no intervalo `inicio..fim` evita percorrer vértices fora da região editada, enquanto a visualização em grade 2D percorre apenas as arestas e vértices da figura atual.
+* **Complexidade:**
+  * `transladar`, `escalar` e `perimetro` executam em tempo linear no número de vértices/arestas envolvidos, enquanto `concatenarFigura` religa ponteiros em tempo constante após localizar os nós das arestas indicadas.
+* **Segurança e Conformidade:**
+  * A versão inicial tinha `fim = fim or len(self.vertices)` (tratando `fim=0` como `None` em vez de validar limites), não tinha método dedicado para editar um único vértice nem suporte a intervalo em `escalar`, atribuía `self.vertices.fim = no1_b` em vez de `inicio.ant` na concatenação, não limpava `outra.vertices` e não validava figuras abertas ou auto-concatenação; além disso, a primeira grade 2D distorcia a proporção dos eixos.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
-  * **Problema inicial:** polígonos autointersectantes, figuras abertas em concatenação, trajetórias degeneradas em `sweepLado` ou índices fora do intervalo em transformações parciais podiam passar despercebidos.
-  * **Alteração realizada:** adicionaram-se verificações de `ValueError` para cruzamentos, figuras abertas em `concatenarFigura`, `outra is self` e `len(trajetoria) < 2`, além de validação de limites via `_obterNo` em `_pontos`.
+  * **Problema inicial:** faltavam validações de quantidade mínima de pontos, de intervalos `inicio..fim`, de `fator <= 0` na escala, de figuras fechadas e distintas (`outra is not self`) na concatenação, além de posições fora dos limites.
+  * **Alteração realizada:** adicionaram-se `_no_na_posicao`, `_validar_intervalo`, `editarVertice(pos, x, y)` e verificações de `IndexError` e `ValueError` em `FiguraPlana` e `EditorGeometrico`.
 * **Ajustes de Desempenho e Estrutura:**
-  * **Problema inicial:** unir duas figuras fechadas e extrudar uma aresta ao longo de uma trajetória exigiam atualizar encadeamentos duplos sem perder a referência do início/fim do ciclo.
-  * **Alteração realizada:** `concatenarFigura` reconecta os quatro ponteiros das arestas removidas e atualiza `tamanho`, `inicio`, `fim` e o estado de `outra`; `sweepLado` insere os vértices de ida e volta em sequência mantendo o anel.
+  * **Problema inicial:** `concatenarFigura` deixava `self.vertices.fim` inconsistente com o ciclo e mantinha referências ativas em `outra.vertices`, enquanto `EditorGeometrico` não encapsulava as operações por nome da figura nem removia a figura absorvida.
+  * **Alteração realizada:** corrigiu-se `fim = self.vertices.inicio.ant` após `_fecharCiclo()`, zerou-se `outra.vertices` (`inicio = fim = None`, `tamanho = 0`) e adicionaram-se métodos no `EditorGeometrico` (`figura`, `removerFigura`, `editarVertice`, `transladar`, `escalar`, `concatenar`).
 * **Refinamento dos Métodos Auxiliares:**
-  * **Alteração realizada:** `_orient` e `_seCruzam` implementam o teste de interseção própria de segmentos, `_arestas` trata figuras abertas e fechadas, e `carregarArquivo` identifica e remove o ponto repetido final quando a figura fecha.
+  * **Alteração realizada:** refinou-se `transladar` e `escalar` para suportar vértice único (`inicio == fim`), subsequência e figura inteira (`fim is None`), e ajustou-se `renderAscii` para compensar a proporção da grade, usar traços `-` e `|` em segmentos alinhados e destacar em `'O'` os vértices vindos da segunda figura na concatenação.
 
 #### Evidência de Testes
-* **Teste 1 — Concatenação e extrusão de aresta (`testa_figuras`):** confirmou a união de dois quadrados em um polígono de 8 vértices com perímetro esperado, a concatenação pela aresta de fechamento do anel e a geração dos vértices de ida e volta em `sweepLado`.
-* **Teste 2 — Transformações, figuras abertas, cruzamento e leitura de arquivo (`testa_figuras`):** validou `transladar` (total e parcial), `escalar`, indexação direta de vértices (`e.vertices[1] = [5, 5]`), cálculo de perímetro de figura aberta, `ValueError` em figura em formato de gravata e leitura de `.txt`.
+* **Teste 1 — Edição de vértice individual e intervalos em translação/escala:** verificou-se a alteração de um ponto via `editarVertice`, o deslocamento parcial (`inicio..fim`) em `transladar`, a escala da figura inteira com variação proporcional do perímetro em `escalar` e o disparo de `IndexError`/`ValueError` em entradas inválidas.
+* **Teste 2 — Concatenação, integridade circular e remoção no editor:** confirmou-se que unir dois quadrados resulta em 8 vértices, preserva `fim.prox is inicio` e `inicio.ant is fim`, e remove a figura absorvida do `EditorGeometrico` bloqueando auto-concatenação.
+* **Teste 3 — Visualização 2D em ASCII/ANSI:** validou-se a renderização de `renderAscii` antes e depois de `concatenarFigura` e `sweepLado`, conferindo os traços ortogonais, o destaque `'O'` nos vértices da segunda figura e a saída sem cores quando `cor="nenhuma"`.
 
 ---
 
