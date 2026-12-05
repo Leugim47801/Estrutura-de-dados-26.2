@@ -332,24 +332,36 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 #### Code Review Crítico
 * **Eficiência:**
   * **Lápides não contadas no fator de carga (falha real da Iteração 1).** Após 700 inserções e 30.000 ciclos de inserir+remover chaves novas, a tabela ficou com **0 posições vazias**, e 3.000 buscas por chaves ausentes levaram **0,311 s** (varredura da tabela inteira, $O(m)$). A implementação alternativa, que conta `elementos + lápides`, ficou com cerca de 590 posições vazias e 0,002 s. Os 24 testes da primeira entrega não detectaram nada, pois nenhum deles media a ocupação real da tabela.
+    
 * **Complexidade:**
   * O pior caso da busca por chave ausente no endereçamento aberto deixou de ser apenas teórico: com lápides acumuladas ele passou a ser o caso comum depois de muitas remoções.
+    
 * **Segurança e Conformidade:**
   * **`h_multiplicacao` com máscara de 32 bits.** Para 5.000 chaves da forma $i \cdot 2^{32}$, o maior balde ficou com **5.000** chaves (todas na mesma posição); a versão de 64 bits da alternativa ficou com 2. O método da multiplicação deve usar todos os bits da chave.
+    
   * **Funções pedidas no enunciado e ausentes:** extração e raiz não existiam na primeira entrega, e só havia sondagem linear.
+    
   * **Estatísticas inconsistentes e incompletas:** o rehash contava colisões e não havia contagem de sondagens nem do maior agrupamento, o que dificulta o estudo da "função adequada ao domínio" pedido no enunciado.
+    
   * **Deduplicação limitada:** só detectava duplicatas exatas, não permitia escolher colunas-chave e devolvia a saída fora da ordem original.
+    
   * **Erro da própria Iteração 2 (achado pelos testes):** a primeira versão da contagem de sondagens do encadeamento contava 0 quando a inserção caía num balde vazio, enquanto o endereçamento aberto contava 1. O teste `test_estatisticas` falhou em `TesteEncadeada` (`0 not greater than 0`).
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** nenhuma exceção nova necessária. Foi acrescentada validação dos argumentos (`sondagem` só `"linear"` ou `"duplo"`; `0 < fator_max < 1` no endereçamento aberto) e `__delitem__` lança `KeyError` para chave ausente, igual ao `dict`.
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Lápides:** contador `_lapides` (incrementado na remoção, decrementado ao reaproveitar uma lápide, zerado ao recriar a estrutura), `fator_carga` redefinido como `(n + lápides) / m` e `_redimensionar` que só dobra o tamanho se a tabela tiver elementos vivos suficientes; caso contrário, apenas limpa as lápides.
+    
   * **Multiplicação:** troca por aritmética de 64 bits, `((k·A64) mod 2⁶⁴ · m) >> 64`, com `A64 = ⌊2⁶⁴/φ⌋`.
+    
   * **Rehash fora das métricas:** `_redimensionar` salva `colisoes` e `sondagens` antes de reinserir e os restaura depois.
+    
   * **Contagem de sondagens consistente:** no encadeamento, a inserção que grava o novo nó e a busca sem sucesso passaram a contar 1 acesso, como no endereçamento aberto.
+    
   * **Deduplicação:** o dado guardado passou a ser `(posição, linha)`; `montar_chave` aceita colunas e normalização; `linhas_em_ordem` devolve a saída na ordem original em $O(n)$; `limite_sondagens` aborta funções de hash ruins demais.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * Novas funções `criar_extracao` e `h_raiz`; nova sondagem por **hash duplo**; `estatisticas()`, `maior_agrupamento()`, `__iter__` e `__delitem__`; `h_dobra` sem conversão para `str`; `h_meio_quadrado` passou a usar os 64 bits da chave (e não só 32); teste de primalidade com passos de 6; interface de linha de comando em `deduplicar.py`.
 
@@ -400,6 +412,7 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
   | Ordenação (referência) | — | — | — | — | 0,084 |
 
   Todas as combinações que terminaram removeram exatamente 8.000 duplicatas. **Os números não são diretamente comparáveis com a tabela da primeira entrega**: o dataset agora tem cópias "sujas" e a normalização está ligada, e o contador de colisões deixou de incluir o rehash.
+
 * **Limites conhecidos:** o caso "tabela cheia" continua sem teste dedicado (Seção 4.2); os benchmarks são de uma única execução; e o benchmark compara funções de hash em chaves-linha (texto), sem testar distribuições de chaves numéricas curtas, onde a dobra e a extração seriam mais adequadas.
 
 ---
