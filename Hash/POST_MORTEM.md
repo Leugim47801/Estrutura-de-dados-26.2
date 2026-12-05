@@ -11,10 +11,15 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 **Decisões de design:**
 
 * **Função de hashing injetável.** Toda função de hash tem a assinatura `f(k, m) -> índice`, e a tabela recebe a função no construtor. Assim o programador escolhe a função que melhor se adapta ao domínio da chave (requisito 3 do enunciado). Foram implementadas: divisão, multiplicação, dobra, meio-quadrado, extração, raiz e universal (`FUNCOES_HASH`).
+  
 * **Chave genérica.** `chave_para_inteiro` converte `int`, `str` ou tupla em inteiro usando FNV-1a de 64 bits, implementado no próprio módulo. Evitou-se o `hash()` nativo porque, para `str`, ele é aleatorizado a cada execução, o que tornaria os experimentos irreprodutíveis. Também se evitou delegar a conversão a uma função criptográfica da biblioteca (como `hashlib.blake2b`): ela distribuiria muito bem os valores e esconderia as diferenças entre as funções de hashing que o trabalho quer comparar.
+  
 * **Três estratégias de colisão** sobre uma classe base comum, com a mesma interface (`inserir`, `buscar`, `remover`, `itens`), o que permite rodar os mesmos testes em todas: encadeamento exterior, endereçamento aberto com sondagem linear e endereçamento aberto com hash duplo.
+  
 * **Estrutura linear indexável.** O armazenamento é uma `list` do Python indexada por posição (`_baldes` / `_slots`), conforme o requisito 1.
+  
 * **Tamanho primo e redimensionamento automático.** A capacidade é sempre um número primo (favorece o método da divisão e garante que o hash duplo percorra a tabela inteira). Ela dobra quando o fator de carga passa do limite (0,75 no encadeamento; 0,5 no endereçamento aberto). No endereçamento aberto o fator de carga **inclui as lápides**; se a tabela estiver cheia de lápides e com poucos elementos vivos, o rehash apenas as limpa, sem dobrar o tamanho.
+  
 * **Deduplicação.** A chave é a linha inteira do CSV (como tupla) ou só as colunas escolhidas, com normalização opcional (espaços extras e maiúsculas/minúsculas). A resolução de colisão foi adaptada: ao encontrar a mesma chave, `inserir(..., substituir=False)` devolve `False` (duplicata) e mantém o registro original. O dado guardado é `(posição original, linha)`, o que permite devolver a saída na ordem original do arquivo em $O(n)$, sem ordenar.
 
 ---
@@ -23,8 +28,11 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 
 ### 2.1. Estruturas de Dados Implementadas
 * **`_TabelaBase`:** guarda tamanho `m` (primo), função de hash, contador de elementos `_n`, fator máximo de carga e as estatísticas `colisoes`, `sondagens` e `redimensionamentos`. Define `_indice(chave)` (chave → inteiro → índice), `inserir` (que dispara o rehash), `_redimensionar`, `estatisticas()` e os atalhos `__len__`, `__contains__`, `__getitem__`, `__setitem__`, `__delitem__`, `__iter__` e `fator_carga`. As colisões e sondagens feitas durante o rehash não entram nas estatísticas.
+  
 * **`TabelaHashEncadeada` (encadeamento exterior):** o array `_baldes` guarda em cada posição a cabeça de uma lista ligada de nós `_No(chave, dado, prox)`. Inserção é na cabeça da lista, depois de percorrê-la para detectar chave repetida. A remoção usa ponteiro para o nó anterior. Inclui `maior_agrupamento()` (maior cadeia) para análise de distribuição.
+  
 * **`TabelaHashAberta` (endereçamento aberto):** o array `_slots` guarda tuplas `(chave, dado)`. A sequência de sondagem é `(h + j·passo) mod m`, com `passo = 1` na sondagem **linear** e `passo = 1 + k mod (m−1)` no **hash duplo**. Como `m` é primo, qualquer passo entre 1 e `m−1` visita todas as posições. A remoção deixa uma **lápide** (`_REMOVIDO`) para não interromper buscas de chaves que passaram pela posição; lápides são reaproveitadas em inserções futuras, e um contador `_lapides` as inclui no fator de carga. `maior_agrupamento()` devolve o maior bloco de posições consecutivas não vazias.
+  
 * **Funções de hashing:**
   * `h_divisao`: `k mod m`.
   * `h_multiplicacao`: Knuth, aritmética inteira de **64 bits**, usando todos os bits da chave.
@@ -36,7 +44,9 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 
 ### 2.2. Descrição das Rotinas das Aplicações
 * **Deduplicação com hash (`deduplicar_com_hash`):** percorre as linhas uma vez, monta a chave com `montar_chave` (linha inteira ou colunas escolhidas, normalizadas ou não) e chama `inserir(chave, (posição, linha), substituir=False)`. Cada retorno `False` é contado como duplicata. Aceita `limite_sondagens`, que aborta a execução se a função de hash for ruim demais. Ao final, `linhas_em_ordem(tabela, total)` devolve as linhas únicas na ordem original, em $O(n)$.
+  
 * **Deduplicação por ordenação (`deduplicar_com_ordenacao`):** linha de base. Ordena pelas chaves (com a posição como desempate, para ficar com a 1ª ocorrência) e descarta vizinhos iguais. Também serve de **oráculo nos testes**.
+  
 * **Rotinas de apoio:** `gerar_dataset_exemplo` (CSV sintético com 20.000 linhas únicas e 8.000 repetidas, das quais 30% "sujas", com semente fixa), `resolver_colunas`, `ler_csv`, `escrever_csv` e `main`. Sem argumentos, `main` roda 3 estratégias × 7 funções de hash, mede colisões, sondagens, maior agrupamento e tempo, compara com a ordenação e grava o CSV final. Com `entrada.csv saida.csv`, deduplica o arquivo com as opções `--colunas`, `--normalizar`, `--hash` e `--colisao`.
 
 ### 2.3. Tabela de Complexidade Assintótica (Tempo e Espaço)
@@ -60,12 +70,19 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 ## 3. Problemas e Observações Durante o Desenvolvimento
 
 * **Funções de hash ruins degradam muito o endereçamento aberto.** Na primeira entrega (28.000 linhas, 20.000 únicas), `h_dobra` gerou muito mais colisões (36.910 no encadeamento; 47.631 no aberto, contra ~19–20 mil das outras). No endereçamento aberto o tempo foi de **37,7 s**, contra cerca de 0,2 s das demais. A explicação provável é que a soma de grupos de 3 dígitos de um inteiro de 64 bits produz valores concentrados numa faixa pequena, o que causa aglomeração primária na sondagem linear. O encadeamento tolera melhor (0,265 s), pois a colisão só alonga listas. Na versão final, a mesma função com **hash duplo** terminou em 0,266 s com 69.143 sondagens, enquanto com sondagem linear a execução foi abortada ao passar de 5 milhões de sondagens (Seção 4.4). Isso indica que o passo dependente da chave ameniza a aglomeração primária, embora o maior bloco de posições ocupadas continue grande (2.215).
+  
 * **A ordenação foi mais rápida que a tabela hash neste volume.** Na primeira entrega, `sorted()` levou ~0,016 s contra ~0,17–0,29 s da tabela hash; na versão final, ~0,084 s contra ~0,16–0,27 s (a ordenação agora também monta as chaves e normaliza). Apesar de $O(n\log n)$ vs. $O(n)$, o `sorted` é implementado em C, enquanto a tabela é Python puro, então a constante domina. A vantagem assintótica não apareceu em n = 28.000; seria necessário um n muito maior ou uma implementação compilada. Registramos isso como limitação da comparação, não como falha da teoria.
+  
 * **Contador de colisões.** Na primeira entrega ele somava colisões também durante o rehash (reinserção). Isso foi **corrigido**: o rehash não entra mais nas estatísticas (teste `test_colisoes_nao_contam_o_rehash`). Continua sendo uma estatística aproximada: conta inserções cuja posição inicial já estava ocupada, inclusive tentativas de inserir duplicatas. Serve para comparar funções de hash entre si, mas não é uma contagem exata de "pares de chaves distintas em conflito". Por isso o benchmark também reporta o total de **sondagens** e o **maior agrupamento**, que medem melhor o custo real.
+  
 * **Remoção no endereçamento aberto exige lápides, e as lápides precisam ser contadas.** Apagar a posição quebraria buscas de chaves que sondaram por ela, então foi necessário tratar lápides em `buscar`, `remover` e `inserir` (reaproveitar a primeira lápide só depois de confirmar que a chave não existe mais adiante). Na primeira entrega, porém, o fator de carga ignorava as lápides: com muitas inserções e remoções a tabela ficava sem nenhuma posição vazia e a busca por chave ausente virava $O(m)$. Foi corrigido na segunda rodada (Seção 4.4).
+  
 * **`h_multiplicacao` ignorava os bits altos da chave.** A máscara de 32 bits da primeira entrega descartava os bits mais altos, e chaves que só diferiam neles caíam todas na mesma posição. Corrigido com aritmética de 64 bits (Seção 4.4).
+  
 * **Ordem de saída.** Na primeira entrega a tabela não preservava a ordem original das linhas. Agora o dado guarda a posição de origem e `linhas_em_ordem` reconstrói a ordem original em $O(n)$.
+  
 * **O que conta como duplicata.** Com a linha inteira como chave, "Ana, Rio" e "ANA,  Rio " são linhas diferentes. Num teste com 66.667 linhas (30% das cópias "sujas"), a igualdade exata achou 61.962 linhas únicas, contra 60.000 do gabarito. A opção `--normalizar` e a escolha de `--colunas` resolvem isso. Não é um erro de implementação, e sim uma decisão de domínio que precisa ser explícita.
+  
 * **Memória.** O CSV inteiro é carregado em memória (`ler_csv`), e a tabela guarda as chaves e as linhas (mais a posição de cada uma); o espaço é $O(n)$.
 
 ---
@@ -103,26 +120,36 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 * **Eficiência:**
   * A inserção percorre a lista inteira do balde para detectar duplicata: $O(1+\alpha)$ esperado, aceitável com o rehash em 0,75. O uso de `__slots__` em `_No` reduz o consumo de memória por nó.
   * `maior_cadeia()` é $O(m+n)$; é método de diagnóstico, fora do caminho crítico.
+    
 * **Complexidade:**
   * Esperada $O(1)$ amortizada nas três operações; o pior caso $O(n)$ ocorre com função de hash degenerada (coberto pelo teste de colisões forçadas).
+    
 * **Segurança e Conformidade:**
   * `buscar` devolve `(dado,)` ou `None`, e não o dado direto, para distinguir "chave ausente" de "dado igual a `None`".
+    
   * Limitação identificada: o contador `colisoes` também era incrementado durante `_redimensionar` e em tentativas de inserção de duplicatas, o que inflava a estatística (ver Seção 3). **A parte do rehash foi corrigida na Iteração 2 (Seção 4.4).**
+    
   * Não há vazamento de nós: na remoção o nó é desligado da lista e o coletor de lixo do Python o libera.
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** nenhuma falha funcional encontrada neste módulo na revisão e nos testes.
+    
   * **Alteração realizada:** nenhuma no encadeamento. `__getitem__` já lança `KeyError` para chave ausente, igual ao `dict`.
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** nenhum desvio estrutural encontrado.
+    
   * **Alteração realizada:** nenhuma.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** nenhuma na primeira entrega. A separação do contador de colisões do rehash foi deixada como melhoria futura e **feita na Iteração 2**.
 
 #### Evidência de Testes
 * **Teste 1 — Comparação com `dict` (`test_contra_dict_aleatorio`):** 5.000 operações aleatórias de inserção e remoção; ao final `dict(t.itens()) == dict_de_referencia`. Resultado: passou.
+  
 * **Teste 2 — Colisões forçadas (`test_colisoes_forcadas`):** hash que devolve sempre 0 (tudo na mesma lista); 50 inserções, buscas e remoções alternadas; todos os dados corretos. Resultado: passou.
+  
 * **Teste 3 — Redimensionamento (`test_redimensiona`):** 1.000 inserções a partir de capacidade 5; `m` cresce, o fator de carga fica < 1 e todas as chaves continuam acessíveis. Resultado: passou.
 
 *(Suíte da primeira entrega: 24 testes, todos aprovados.)*
@@ -167,29 +194,42 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 #### Code Review Crítico
 * **Eficiência:**
   * Há um bloco morto (`if passo > 0 or ...: pass`) que não faz nada.
+    
   * A lógica reaproveita a primeira lápide corretamente (só insere depois de varrer até um slot vazio), o que está certo, mas é difícil de ler.
+    
 * **Complexidade:**
   * $O(1)$ esperado; $O(m)$ no pior caso. O comportamento degenera com aglomeração primária, como observado com `h_dobra`.
+    
 * **Segurança e Conformidade:**
   * **Bug latente (encontrado por inspeção do código):** se o laço termina sem achar slot vazio e sem lápide (tabela cheia), `destino` fica igual a `i` (o último slot sondado, ocupado). A condição de erro `passo == 0 and ...` só seria verdadeira com `m == 1`. Logo, em vez de lançar `RuntimeError`, o código **sobrescreveria silenciosamente outro registro**, perdendo dados.
+    
   * Na prática o bug não é alcançado, porque o fator de carga máximo de 0,5 dispara o rehash antes de a tabela encher, e por isso nenhum teste o detectou. Mesmo assim, é uma falha de robustez que não deve depender dessa invariante externa.
+    
   * O código também usa as variáveis `i`, `slot` e `passo` depois do laço, o que é frágil e confunde a leitura.
+    
   * **Falha adicional, achada só na Iteração 2:** o fator de carga ignorava as lápides (ver Seção 4.4).
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** tabela cheia podia sobrescrever dados em vez de sinalizar erro.
+    
   * **Alteração realizada:** o laço passou a usar `for ... else`: se terminar sem achar slot vazio, usa a lápide, se existir, ou lança `RuntimeError("Tabela cheia")`. Nunca sobrescreve outra chave.
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** o destino da inserção dependia de variáveis do laço lidas após o fim dele.
+    
   * **Alteração realizada:** `destino` é calculado explicitamente dentro do laço (`lapide` se houver, senão o slot vazio encontrado) e usado só depois.
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** removido o bloco morto; renomeado `primeira_lapide` para `lapide`; comentários explicando a sondagem linear e a razão de contar colisão só em `passo == 0`.
 
 #### Evidência de Testes
 * **Teste 1 — Reinserção após remoção (`test_reinsercao_apos_remocao`):** com hash degenerado, remove-se a chave 2 e insere-se de novo. A inserção reaproveita a lápide, `len` permanece 5 e inserir a chave 4 com `substituir=False` ainda a reconhece como duplicata ao atravessar a lápide. Resultado: passou.
+  
 * **Teste 2 — Colisões forçadas com remoções alternadas:** 50 inserções, remoção das chaves pares, `i in t` verdadeiro só para as ímpares. Resultado: passou.
+  
 * **Teste 3 — Comparação com `dict` (5.000 operações aleatórias):** idêntico ao referencial. Resultado: passou.
+  
 * **Limite conhecido:** o caso "tabela cheia" corrigido não tem teste dedicado, porque o rehash impede chegar a ele pela API pública. Continua como melhoria futura (forçar `_n` alto manualmente para testar o `RuntimeError`).
 
 ---
@@ -214,26 +254,36 @@ O projeto foi dividido em três arquivos Python, sem dependências externas (só
 #### Code Review Crítico
 * **Eficiência:**
   * `h_dobra` converte o inteiro para `str` a cada chamada (alocação desnecessária) e, principalmente, distribui mal: para inteiros de ~20 dígitos há no máximo ~7 grupos de até 999, então a soma fica em ≈ [0, 7000]. Em tabelas maiores, boa parte das posições nunca é usada.
+    
 * **Complexidade:**
   * Cada função é $O(\log k)$ no número de dígitos. O problema não é custo da função, e sim a qualidade da distribuição (colisões altas → cadeias/sondagens longas).
+    
 * **Segurança e Conformidade:**
   * O método da dobra está conforme o enunciado, mas não é adequado aplicado a inteiros de 64 bits vindos do FNV. Seria mais adequado para chaves numéricas curtas (como DRE ou CPF).
+    
   * Bug de apresentação: `classe.__name__[11:]` cortava o nome da classe errado (saía "ncadeada" e "berta"), por contar 11 caracteres em vez de 10 do prefixo `TabelaHash`.
+    
   * **Falha adicional, achada só na Iteração 2:** `h_multiplicacao` usava máscara de 32 bits e ignorava os bits altos da chave (ver Seção 4.4).
 
 #### Justificativa de Refatoração
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** não aplicável (as funções de hash não lançam exceções; o resultado sempre cai em `[0, m-1]` por causa do `% m` final em `_indice`).
+    
   * **Alteração realizada:** nenhuma; o teste `test_indice_dentro_do_intervalo` verifica o intervalo para todas as funções.
+    
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** `h_dobra` com baixa dispersão sobre chaves de 64 bits.
+    
   * **Alteração realizada:** **mantida de propósito** no código, pois o objetivo da tarefa é comparar funções de hash. O mau resultado foi documentado e analisado (Seção 3) e a recomendação é usar divisão, multiplicação, meio-quadrado ou universal para esta chave, e reservar a dobra para chaves numéricas curtas. Na Iteração 2 a conversão para `str` foi trocada por aritmética inteira (sem mudar a distribuição).
+    
 * **Refinamento dos Métodos Auxiliares:**
   * **Alteração realizada:** corrigido o fatiamento para `classe.__name__[10:]`, de modo que a tabela de resultados mostre "Encadeada"/"Aberta".
 
 #### Evidência de Testes
 * **Teste 1 — Equivalência com a ordenação (`test_igual_ao_metodo_por_ordenacao`):** para as 2 estratégias × 5 funções de hash (10 combinações), o conjunto de linhas únicas obtido pela hash é igual ao da ordenação e o nº de duplicatas é `total − únicos`. Resultado: passou nas 10 combinações.
+  
 * **Teste 2 — Casos de borda:** nenhum duplicado (100 linhas → 100 únicas, 0 duplicatas) e tudo duplicado (50 linhas iguais → 1 única, 49 duplicatas). Resultado: passou.
+  
 * **Teste 3 — Benchmark em dataset sintético (28.000 linhas, 20.000 únicas), primeira entrega:** todas as combinações removeram exatamente 8.000 duplicatas. Comparativo de colisões e tempo:
 
   | Estratégia | Hash | Colisões | Tempo (s) |
