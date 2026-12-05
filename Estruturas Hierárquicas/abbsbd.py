@@ -19,7 +19,6 @@ class Registro:
         self.data_nascimento = str(data_nascimento).strip()
         self.campo_chave = campo_chave
 
-    # CORREÇÃO 2: a data é comparada como objeto date, não como string
     @staticmethod
     def normalizar_chave(campo, valor):
         if campo == "data_nascimento" and isinstance(valor, str):
@@ -27,8 +26,8 @@ class Registro:
         return valor
 
     def obter_chave(self, campo=None):
-        campo = campo if campo is not None else self.campo_chave
-        return Registro.normalizar_chave(campo, getattr(self, campo))
+        chave_alvo = campo if campo is not None else self.campo_chave
+        return Registro.normalizar_chave(chave_alvo, getattr(self, chave_alvo))
 
     def __lt__(self, outro):
         if not isinstance(outro, Registro):
@@ -65,6 +64,10 @@ class EntradaIndice:
         if linha in self.linhas:
             self.linhas.remove(linha)
 
+    def absorver_duplicata(self, outra):
+        for linha in outra.linhas:
+            self.adicionar_linha(linha)
+
     def __lt__(self, outro):
         if isinstance(outro, EntradaIndice):
             return self.chave < outro.chave
@@ -94,40 +97,65 @@ class NoABB:
 class ArvoreBinariaBusca:
     """
     Implementação de Árvore Binária de Busca (ABB / BST).
-    Utiliza o operador '<' (__lt__) para posicionar os elementos.
+    Utiliza o operador '<' (__lt__) ou um comparador customizado para posicionar os nós.
     """
 
-    def __init__(self, iteravel=None, comparador=None):
+    def __init__(
+        self,
+        iteravel=None,
+        comparador=None,
+        extrator_chave=None,
+        clonador_dado=None,
+    ):
         self.raiz = None
         self._menor_que = comparador if comparador is not None else (lambda a, b: a < b)
+        self._extrator_chave = extrator_chave
+        self._clonador_dado = clonador_dado if clonador_dado is not None else (lambda d: d)
 
         if iteravel is not None:
+            self._popular_de_iteravel(iteravel)
+
+    def _popular_de_iteravel(self, iteravel):
+        """
+        Valida o iterável e insere seus elementos de forma atômica:
+        se falhar no meio, restaura a raiz anterior para não deixar estado inconsistente.
+        """
+        if isinstance(iteravel, (str, bytes)) or not hasattr(iteravel, "__iter__"):
+            try:
+                iter(iteravel)
+            except TypeError as exc:
+                raise TypeError(
+                    "O argumento 'iteravel' deve ser um iterável ou iterator "
+                    "(ex.: lista, tupla, iterator ou outra ABB), não um único elemento."
+                ) from exc
+
+        raiz_anterior = self.raiz
+        try:
             for item in iteravel:
                 self.inserir(item)
+        except Exception:
+            self.raiz = raiz_anterior
+            raise
+
+    def __iter__(self):
+        """Permite iterar sobre a ABB em ordem simétrica (padrão)."""
+        return iter(self.percurso_em_ordem())
 
     def copiar(self):
-        """Retorna uma cópia profunda e independente da ABB."""
-        nova_abb = ArvoreBinariaBusca(comparador=self._menor_que)
+        """Retorna uma cópia profunda e independente da ABB (mesma estrutura de nós)."""
+        nova_abb = ArvoreBinariaBusca(
+            comparador=self._menor_que,
+            extrator_chave=self._extrator_chave,
+            clonador_dado=self._clonador_dado,
+        )
         nova_abb.raiz = self._clonar_no(self.raiz)
         return nova_abb
 
     def _clonar_no(self, no):
         if no is None:
             return None
-        if isinstance(no.dado, Registro):
-            dado_copia = Registro(
-                no.dado.cpf, no.dado.nome, no.dado.data_nascimento, no.dado.campo_chave
-            )
-        elif isinstance(no.dado, EntradaIndice):
-            dado_copia = EntradaIndice(
-                no.dado.chave, no.dado.linhas[0] if no.dado.linhas else -1
-            )
-            dado_copia.linhas = list(no.dado.linhas)
-        else:
-            dado_copia = no.dado
-
         return NoABB(
-            dado_copia,
+            self._clonador_dado(no.dado),
             esquerda=self._clonar_no(no.esquerda),
             direita=self._clonar_no(no.direita),
         )
@@ -136,7 +164,7 @@ class ArvoreBinariaBusca:
         return self.raiz is None
 
     def inserir(self, dado):
-        """Insere um elemento na ABB usando o operador '<'."""
+        """Insere um elemento na ABB usando o operador '<' ou o comparador configurado."""
         self.raiz = self._inserir_rec(self.raiz, dado)
 
     def _inserir_rec(self, no, dado):
@@ -148,22 +176,27 @@ class ArvoreBinariaBusca:
         elif self._menor_que(no.dado, dado):
             no.direita = self._inserir_rec(no.direita, dado)
         else:
-            if isinstance(no.dado, EntradaIndice) and isinstance(dado, EntradaIndice):
+            if hasattr(no.dado, "absorver_duplicata") and hasattr(dado, "linhas"):
+                no.dado.absorver_duplicata(dado)
+            elif hasattr(no.dado, "linhas") and hasattr(dado, "linhas"):
                 for linha in dado.linhas:
-                    no.dado.adicionar_linha(linha)
+                    if linha not in no.dado.linhas:
+                        no.dado.linhas.append(linha)
             else:
                 no.direita = self._inserir_rec(no.direita, dado)
         return no
 
-    def _extracao_chave_busca(self, dado_ou_chave):
-        if isinstance(dado_ou_chave, EntradaIndice):
-            return dado_ou_chave.chave
-        if isinstance(dado_ou_chave, Registro):
-            return dado_ou_chave.obter_chave()
-        return dado_ou_chave
+    def _chave_de_valor(self, valor):
+        if self._extrator_chave is not None:
+            return self._extrator_chave(valor)
+        if hasattr(valor, "chave"):
+            return valor.chave
+        if hasattr(valor, "obter_chave") and callable(valor.obter_chave):
+            return valor.obter_chave()
+        return valor
 
     def _chave_do_no(self, no):
-        return self._extracao_chave_busca(no.dado)
+        return self._chave_de_valor(no.dado)
 
     def buscar(self, chave):
         """Retorna o dado armazenado no nó correspondente à chave, ou None."""
@@ -190,8 +223,8 @@ class ArvoreBinariaBusca:
     def remover(self, chave, linha_especifica=None):
         """
         Remove um registro identificado por 'chave'.
-        Se o nó for EntradaIndice e 'linha_especifica' for informada, remove apenas
-        aquela linha; se ainda restarem linhas, mantém a chave na árvore.
+        Se o nó possuir 'linhas' e 'linha_especifica' for informada, remove apenas
+        aquela linha; mantém o nó se ainda restarem linhas associadas.
         """
         removido = [False]
         self.raiz = self._remover_rec(self.raiz, chave, linha_especifica, removido)
@@ -207,9 +240,9 @@ class ArvoreBinariaBusca:
         elif chave > chave_no:
             no.direita = self._remover_rec(no.direita, chave, linha_especifica, removido)
         else:
-            if isinstance(no.dado, EntradaIndice) and linha_especifica is not None:
+            if hasattr(no.dado, "linhas") and linha_especifica is not None:
                 if linha_especifica in no.dado.linhas:
-                    no.dado.remover_linha(linha_especifica)
+                    no.dado.linhas.remove(linha_especifica)
                     removido[0] = True
                 if len(no.dado.linhas) > 0:
                     return no
@@ -314,94 +347,163 @@ class ArvoreBinariaBusca:
 # ==============================================================================
 class GerenciadorArquivoSBD:
     """
-    Gerencia um arquivo de registros de tamanho fixo (um registro por linha)
-    sem carregar o arquivo inteiro em memória.
+    Gerencia um arquivo de registros (.TXT ou .CSV) de tamanho fixo por linha
+    (um registro por linha, campos separados por delimitador) sem carregar o
+    arquivo inteiro na memória principal.
     """
 
     TAM_CPF = 11
     TAM_NOME = 30
     TAM_DATA = 10
     TAM_FLAG = 1
-    DELIMITADOR = ";"
 
-    def __init__(self, caminho_arquivo):
+    def __init__(self, caminho_arquivo, delimitador=";"):
+        if not caminho_arquivo.lower().endswith((".txt", ".csv")):
+            raise ValueError("O arquivo de registro deve ter extensão .TXT ou .CSV.")
+        if not delimitador or len(delimitador) != 1 or delimitador in ("\r", "\n"):
+            raise ValueError(
+                "O delimitador deve ser um único caractere válido (ex.: ';' ou ',')."
+            )
+
         self.caminho_arquivo = caminho_arquivo
+        self.delimitador = delimitador
+        self.delim_bytes = delimitador.encode("utf-8")
+
+        # 4 campos + 3 delimitadores entre eles + 1 '\n'
+        self.tamanho_linha_bytes = (
+            self.TAM_CPF
+            + self.TAM_NOME
+            + self.TAM_DATA
+            + self.TAM_FLAG
+            + 3 * len(self.delim_bytes)
+            + 1
+        )
+
         if not os.path.exists(self.caminho_arquivo):
-            with open(self.caminho_arquivo, "w", encoding="utf-8") as _:
+            with open(self.caminho_arquivo, "wb"):
                 pass
 
-    @property
-    def tamanho_linha_bytes(self):
-        return self.TAM_CPF + self.TAM_NOME + self.TAM_DATA + self.TAM_FLAG + 4
+    @staticmethod
+    def _ajustar_campo_bytes(valor, tam_bytes, preenchimento=b" "):
+        """Ajusta um campo para exatamente 'tam_bytes' sem quebrar caracteres UTF-8."""
+        texto = str(valor).strip()
+        raw = texto.encode("utf-8")
+        if len(raw) > tam_bytes:
+            raw = raw[:tam_bytes]
+            while raw:
+                try:
+                    raw.decode("utf-8")
+                    break
+                except UnicodeDecodeError:
+                    raw = raw[:-1]
+        if len(raw) < tam_bytes:
+            raw = raw + (preenchimento * (tam_bytes - len(raw)))
+        return raw
 
-    # CORREÇÃO 1: cada campo é cortado e preenchido em BYTES, não em caracteres
-    def _campo_bytes(self, texto, tam):
-        b = str(texto).encode("utf-8")[:tam]
-        b = b.decode("utf-8", errors="ignore").encode("utf-8")  # não corta caractere ao meio
-        return b.ljust(tam)  # preenche com b" " até tam bytes
+    def _formatar_linha_bytes(self, registro, deletado=False):
+        """Formata o registro em uma linha de tamanho fixo exato em bytes."""
+        campos = [
+            str(registro.cpf).strip(),
+            str(registro.nome).strip(),
+            str(registro.data_nascimento).strip(),
+        ]
+        for campo in campos:
+            if self.delimitador in campo:
+                raise ValueError(
+                    f"O valor '{campo}' contém o delimitador '{self.delimitador}'."
+                )
 
-    def _formatar_linha(self, registro, deletado=False):
-        d = self.DELIMITADOR.encode("utf-8")
+        cpf_b = self._ajustar_campo_bytes(campos[0], self.TAM_CPF)
+        nome_b = self._ajustar_campo_bytes(campos[1], self.TAM_NOME)
+        data_b = self._ajustar_campo_bytes(campos[2], self.TAM_DATA)
+        flag_b = b"D" if deletado else b"A"
+
         return (
-            self._campo_bytes(registro.cpf, self.TAM_CPF) + d
-            + self._campo_bytes(registro.nome, self.TAM_NOME) + d
-            + self._campo_bytes(registro.data_nascimento, self.TAM_DATA) + d
-            + (b"D" if deletado else b"A") + b"\n"
+            cpf_b
+            + self.delim_bytes
+            + nome_b
+            + self.delim_bytes
+            + data_b
+            + self.delim_bytes
+            + flag_b
+            + b"\n"
         )
 
-    def _parsear_linha(self, linha_texto):
-        if not linha_texto or not linha_texto.strip():
+    def _parsear_linha_bytes(self, raw_bytes):
+        """Converte uma linha de tamanho fixo em Registro, ou retorna None se vazia/deletada."""
+        if not raw_bytes or len(raw_bytes) < self.tamanho_linha_bytes:
             return None
-        partes = linha_texto.rstrip("\r\n").split(self.DELIMITADOR)
+
+        texto = raw_bytes.rstrip(b"\r\n").decode("utf-8", errors="replace")
+        if not texto.strip():
+            return None
+
+        partes = texto.split(self.delimitador)
         if len(partes) < 4:
             return None
-        cpf, nome, data_nasc, flag = partes[0], partes[1], partes[2], partes[3].strip()
-        if flag == "D":
-            return None
-        return Registro(
-            cpf=cpf.strip(), nome=nome.strip(), data_nascimento=data_nasc.strip()
+
+        cpf, nome, data_nasc, flag = (
+            partes[0].strip(),
+            partes[1].strip(),
+            partes[2].strip(),
+            partes[3].strip(),
         )
+        if flag == "D" or not cpf:
+            return None
+
+        return Registro(cpf=cpf, nome=nome, data_nascimento=data_nasc)
 
     def contar_linhas(self):
+        """Retorna o número total de slots/linhas no arquivo em O(1) via tamanho em disco."""
+        if not os.path.exists(self.caminho_arquivo):
+            return 0
         tamanho_arquivo = os.path.getsize(self.caminho_arquivo)
         return tamanho_arquivo // self.tamanho_linha_bytes
 
     def append_registro(self, registro):
-        """Insere o registro ao final do arquivo em O(1) sem deslocar linhas."""
+        """
+        Acrescenta o registro ao final do arquivo em O(1) sem deslocar linhas existentes.
+        Retorna o número da linha (base 1) gravada.
+        """
         num_linha = self.contar_linhas() + 1
-        linha_formatada = self._formatar_linha(registro, deletado=False)
+        linha_b = self._formatar_linha_bytes(registro, deletado=False)
         with open(self.caminho_arquivo, "ab") as f:
-            f.write(linha_formatada)
+            f.write(linha_b)
         return num_linha
 
     def ler_linha(self, num_linha):
         """Lê diretamente a linha 'num_linha' (base 1) usando seek()."""
-        if num_linha < 1 or num_linha > self.contar_linhas():
+        total = self.contar_linhas()
+        if num_linha < 1 or num_linha > total:
             return None
         offset = (num_linha - 1) * self.tamanho_linha_bytes
         with open(self.caminho_arquivo, "rb") as f:
             f.seek(offset)
             raw = f.read(self.tamanho_linha_bytes)
-        return self._parsear_linha(raw.decode("utf-8"))
+        return self._parsear_linha_bytes(raw)
 
     def apagar_linha_sem_deslocar(self, num_linha):
-        """Preenche a linha no arquivo com espaços em branco, sem deslocar outras."""
-        if num_linha < 1 or num_linha > self.contar_linhas():
+        """
+        Apaga a linha preenchendo com espaços em branco (mantendo '\n' no final),
+        sem deslocar as demais linhas do arquivo.
+        """
+        total = self.contar_linhas()
+        if num_linha < 1 or num_linha > total:
             return False
         offset = (num_linha - 1) * self.tamanho_linha_bytes
-        linha_vazia = (" " * (self.tamanho_linha_bytes - 1)) + "\n"
+        linha_vazia = (b" " * (self.tamanho_linha_bytes - 1)) + b"\n"
         with open(self.caminho_arquivo, "r+b") as f:
             f.seek(offset)
-            f.write(linha_vazia.encode("utf-8"))
+            f.write(linha_vazia)
         return True
 
     def iterar_linhas_com_indice(self):
-        """Gera (num_linha, Registro) streaming linha a linha sem lista em memória."""
+        """Gera (num_linha, Registro) de forma incremental, sem carregar tudo em lista."""
         total = self.contar_linhas()
         with open(self.caminho_arquivo, "rb") as f:
             for num_linha in range(1, total + 1):
                 raw = f.read(self.tamanho_linha_bytes)
-                reg = self._parsear_linha(raw.decode("utf-8"))
+                reg = self._parsear_linha_bytes(raw)
                 if reg is not None:
                     yield num_linha, reg
 
@@ -436,10 +538,11 @@ class CatalogoIndicesSBD:
     def inserir_registro(self, registro):
         """Insere no final do arquivo em O(1) e atualiza todas as ABBs ativas."""
         num_linha = self.arquivo.append_registro(registro)
-        # CORREÇÃO 1 (complemento): usa o registro como foi gravado (já truncado em bytes)
         gravado = self.arquivo.ler_linha(num_linha)
+        reg_ref = gravado if gravado is not None else registro
         for campo, abb in self.indices.items():
-            abb.inserir(EntradaIndice(gravado.obter_chave(campo), num_linha))
+            chave_val = reg_ref.obter_chave(campo)
+            abb.inserir(EntradaIndice(chave_val, num_linha))
         return num_linha
 
     def buscar_por_campo(self, campo, valor_chave):
@@ -447,11 +550,9 @@ class CatalogoIndicesSBD:
         if campo not in self.indices:
             raise KeyError(f"Índice para o campo '{campo}' não foi criado.")
 
-        # CORREÇÃO 2: a chave de busca passa pela mesma normalização da inserção
-        valor_chave = Registro.normalizar_chave(campo, valor_chave)
-
+        chave_busca = Registro.normalizar_chave(campo, valor_chave)
         abb = self.indices[campo]
-        entrada = abb.buscar(valor_chave)
+        entrada = abb.buscar(chave_busca)
         if entrada is None or len(entrada.linhas) == 0:
             print(
                 f"[INFO] Chave '{valor_chave}' não encontrada no índice '{campo}' "
@@ -490,13 +591,12 @@ class CatalogoIndicesSBD:
         abb = self.indices[campo]
         entradas_ordenadas = abb.percurso_em_ordem()
 
-        # CORREÇÃO 1 (complemento): _formatar_linha agora devolve bytes -> modo "wb"
         with open(caminho_saida, "wb") as out:
             for entrada in entradas_ordenadas:
                 for num_linha in entrada.linhas:
                     reg = self.arquivo.ler_linha(num_linha)
                     if reg is not None:
-                        out.write(self.arquivo._formatar_linha(reg, deletado=False))
+                        out.write(self.arquivo._formatar_linha_bytes(reg, deletado=False))
 
 
 # ==============================================================================
@@ -562,11 +662,11 @@ if __name__ == "__main__":
     for linha, reg in sbd.buscar_por_campo("data_nascimento", "10/05/1999"):
         print(f"  Linha {linha}: {reg}")
 
-    # Gera o arquivo ordenado apenas se ainda não existir (ou atualiza conforme fluxo desejado)
+    # Gera o arquivo ordenado apenas se ainda não existir
     if not os.path.exists(arq_ordenado_nasc):
         sbd.exportar_arquivo_ordenado("data_nascimento", arq_ordenado_nasc)
         print(f"[INFO] Arquivo ordenado '{arq_ordenado_nasc}' criado.")
     else:
-        print(f"[OK] Arquivo ordenado '{arq_ordenado_nasc}' já existe. Mantendo conteúdo atual.")
-
-
+        print(
+            f"[OK] Arquivo ordenado '{arq_ordenado_nasc}' já existe. Mantendo conteúdo atual."
+        )
