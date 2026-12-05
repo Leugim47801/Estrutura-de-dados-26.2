@@ -897,43 +897,43 @@ class EditorGeometrico:
                 destaques=antes_fig2,
             )
         )
-    def testa_edicao_figuras():
-        ed = EditorGeometrico()
-        ed.criarFigura("Q1", [(0, 0), (2, 0), (2, 2), (0, 2)])
-        ed.criarFigura("Q2", [(3, 0), (5, 0), (5, 2), (3, 2)])
+def testa_edicao_figuras():
+    ed = EditorGeometrico()
+    ed.criarFigura("Q1", [(0, 0), (2, 0), (2, 2), (0, 2)])
+    ed.criarFigura("Q2", [(3, 0), (5, 0), (5, 2), (3, 2)])
 
-        # 1. Ponto individual
-        ed.editarVertice("Q1", 1, 1, 1)
-        assert tuple(ed.figura("Q1").vertices[1]) == (1.0, 1.0)
-        ed.editarVertice("Q1", 1, 0, 0)  # restaura (0, 0)
+    # 1. Ponto individual
+    ed.editarVertice("Q1", 1, 1, 1)
+    assert tuple(ed.figura("Q1").vertices[1]) == (1.0, 1.0)
+    ed.editarVertice("Q1", 1, 0, 0)  # restaura (0, 0)
 
-        # 2. Subsequência (vértices 3 e 4 deslocados em +1 no X)
-        ed.transladar("Q1", 1.0, 0.0, inicio=3, fim=4)
-        assert tuple(ed.figura("Q1").vertices[2]) == (2.0, 0.0)
-        assert tuple(ed.figura("Q1").vertices[3]) == (3.0, 2.0)
-        assert tuple(ed.figura("Q1").vertices[4]) == (1.0, 2.0)
+    # 2. Subsequência (vértices 3 e 4 deslocados em +1 no X)
+    ed.transladar("Q1", 1.0, 0.0, inicio=3, fim=4)
+    assert tuple(ed.figura("Q1").vertices[2]) == (2.0, 0.0)
+    assert tuple(ed.figura("Q1").vertices[3]) == (3.0, 2.0)
+    assert tuple(ed.figura("Q1").vertices[4]) == (1.0, 2.0)
 
-        # 3. Escala da figura inteira (fator 2 dobra o perímetro)
-        ed.criarFigura("Unit", [(0, 0), (1, 0), (1, 1), (0, 1)])
-        per_antes = ed.figura("Unit").perimetro()
-        ed.escalar("Unit", 2.0)
-        assert abs(ed.figura("Unit").perimetro() - per_antes * 2.0) < 1e-6
+    # 3. Escala da figura inteira (fator 2 dobra o perímetro)
+    ed.criarFigura("Unit", [(0, 0), (1, 0), (1, 1), (0, 1)])
+    per_antes = ed.figura("Unit").perimetro()
+    ed.escalar("Unit", 2.0)
+    assert abs(ed.figura("Unit").perimetro() - per_antes * 2.0) < 1e-6
 
-        # 4. Concatenação e circularidade
-        ed.concatenar("Q1", 2, "Q2", 4)
-        q1 = ed.figura("Q1")
-        assert len(q1.vertices) == 8
-        assert q1.vertices.fim.prox is q1.vertices.inicio
-        assert q1.vertices.inicio.ant is q1.vertices.fim
-        try:
-            ed.figura("Q2")
-            assert False, "Q2 deveria ter sido removida após concatenar"
-        except KeyError:
-            pass
+    # 4. Concatenação e circularidade
+    ed.concatenar("Q1", 2, "Q2", 4)
+    q1 = ed.figura("Q1")
+    assert len(q1.vertices) == 8
+    assert q1.vertices.fim.prox is q1.vertices.inicio
+    assert q1.vertices.inicio.ant is q1.vertices.fim
+    try:
+        ed.figura("Q2")
+        assert False, "Q2 deveria ter sido removida após concatenar"
+    except KeyError:
+        pass
 
-    # 5. Visualização 2D em texto
-        desenho = q1.renderAscii("Teste 2D", cor="nenhuma")
-        assert isinstance(desenho, str) and "--- Teste 2D ---" in desenho
+# 5. Visualização 2D em texto
+    desenho = q1.renderAscii("Teste 2D", cor="nenhuma")
+    assert isinstance(desenho, str) and "--- Teste 2D ---" in desenho
 # ==============================================================================
 # 7. APLICAÇÃO 3: FILA DO BANDEJÃO
 # Usa FilaSimples (FIFO) onde cada nó guarda um objeto Pedido.
