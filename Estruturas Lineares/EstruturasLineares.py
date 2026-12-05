@@ -939,62 +939,182 @@ def testa_edicao_figuras():
 # Usa FilaSimples (FIFO) onde cada nó guarda um objeto Pedido.
 # ==============================================================================
 class Pedido:
-    """Dado armazenado em cada nó da fila do bandejão."""
-    def __init__(self, dre, nome, retiradaMin):
-        self.chave = dre            # DRE do aluno (chave única para busca/desistência)
-        self.nome = nome
-        self.retirada = retiradaMin # Horário previsto em minutos acumulados (ex: 720 = 12:00)
+    """Dado armazenado em cada nó da FilaSimples do bandejão."""
+
+    def __init__(self, dre, nome, retirada_min):
+        self.chave = str(dre).strip()
+        self.nome = str(nome).strip()
+        self.retirada = float(retirada_min)  # Horário previsto em minutos desde 00:00
+
+    @staticmethod
+    def _formatar_hora(minutos):
+        total_min = int(round(minutos)) % (24 * 60)
+        h, m = divmod(total_min, 60)
+        return f"{h:02d}:{m:02d}"
+
+    def contador_texto(self, hora_atual):
+        restantes = max(0.0, self.retirada - hora_atual)
+        return (
+            f"[{self.chave} - {self.nome}] "
+            f"Hora atual: {self._formatar_hora(hora_atual)} | "
+            f"Retirada: {self._formatar_hora(self.retirada)} | "
+            f"Restam: {restantes:.1f} min"
+        )
 
     def __str__(self):
-        h, m = int(self.retirada // 60) % 24, int(self.retirada % 60)
-        return f"[{self.chave} - {self.nome} | Retirada: {h:02d}:{m:02d}]"
+        return (
+            f"[{self.chave} - {self.nome} | "
+            f"Retirada: {self._formatar_hora(self.retirada)}]"
+        )
 
 
 class SistemaBandejao:
-    def __init__(self, tempoMedio=2.0, horaAtual=720.0):
-        self.fila = FilaSimples()
-        self.tempoMedio = tempoMedio  # Tempo médio de atendimento por pessoa (em minutos)
-        self.horaAtual = horaAtual    # Relógio atual da simulação (720 min = 12:00)
+    """Gerencia a fila de pedidos do bandejão usando FilaSimples (FIFO)."""
 
-    def tempoEspera(self):
-        """Calcula quanto tempo um novo usuário vai esperar antes de entrar na fila."""
-        return len(self.fila) * self.tempoMedio
+    def __init__(self, tempoMedio=2.0, horaAtual=720.0):
+        if tempoMedio <= 0:
+            raise ValueError("O tempo médio de atendimento deve ser maior que zero.")
+        self.fila = FilaSimples()
+        self.tempoMedio = float(tempoMedio)  # Minutos por usuário
+        self.horaAtual = float(horaAtual)    # Ex.: 720.0 = 12:00
+
+    def _buscar_posicao_e_no(self, dre):
+        """Retorna (posicao_base_1, no) para o DRE informado ou (None, None)."""
+        alvo = str(dre).strip()
+        pos = 1
+        aux = self.fila.inicio
+        while aux is not None:
+            if aux.dado.chave == alvo:
+                return pos, aux
+            pos += 1
+            aux = aux.prox
+        return None, None
+
+    def consultar_espera_previa(self):
+        """
+        Item 3: Estimativa antes de entrar na fila, baseada no tamanho atual
+        da fila e no tempo médio de atendimento.
+        """
+        espera_min = len(self.fila) * self.tempoMedio
+        retirada_estimada = self.horaAtual + espera_min + self.tempoMedio
+        return {
+            "tamanho_fila": len(self.fila),
+            "tempo_espera_min": espera_min,
+            "hora_atual": Pedido._formatar_hora(self.horaAtual),
+            "hora_retirada_estimada": Pedido._formatar_hora(retirada_estimada),
+        }
 
     def entrar(self, dre, nome):
-        """Calcula o horário de retirada do prato e enfileira o pedido no fim."""
-        p = Pedido(dre, nome, self.horaAtual + self.tempoEspera() + self.tempoMedio)
-        self.fila.enfileirar(p)
-        return p
+        """
+        Item 4: Enfileira o usuário no fim da fila (FIFO) e define o horário
+        previsto de retirada com base na posição na fila e no tempo médio.
+        """
+        dre_limpo = str(dre).strip()
+        pos_existente, _ = self._buscar_posicao_e_no(dre_limpo)
+        if pos_existente is not None:
+            raise ValueError(f"Usuário com DRE '{dre_limpo}' já está na fila.")
 
-    def _ajustar(self, delta, inicio=1):
-        """Soma ou subtrai 'delta' minutos na previsão de todos a partir da posição 'inicio'."""
-        for i in range(inicio, len(self.fila) + 1):
-            self.fila[i].retirada += delta
+        espera_atual = len(self.fila) * self.tempoMedio
+        retirada_prevista = self.horaAtual + espera_atual + self.tempoMedio
+        pedido = Pedido(dre_limpo, nome, retirada_prevista)
+        self.fila.enfileirar(pedido)
+        return pedido
+
+    def contador_regressivo(self, dre):
+        """
+        Item 4: Retorna o estado do contador regressivo do usuário na fila:
+        minutos restantes, hora atual e hora para retirada do prato.
+        """
+        pos, no = self._buscar_posicao_e_no(dre)
+        if no is None:
+            raise KeyError(f"Usuário com DRE '{dre}' não está na fila.")
+
+        pedido = no.dado
+        minutos_restantes = max(0.0, pedido.retirada - self.horaAtual)
+        return {
+            "dre": pedido.chave,
+            "nome": pedido.nome,
+            "posicao": pos,
+            "minutos_restantes": round(minutos_restantes, 2),
+            "hora_atual": Pedido._formatar_hora(self.horaAtual),
+            "hora_retirada": Pedido._formatar_hora(pedido.retirada),
+        }
+
+    def _ajustar_a_partir_da_posicao(self, delta_min, pos_inicial=1):
+        """Percorre os nós a partir de pos_inicial (base 1) em O(n) e ajusta retirada."""
+        if delta_min == 0:
+            return
+        idx = 1
+        aux = self.fila.inicio
+        while aux is not None:
+            if idx >= pos_inicial:
+                aux.dado.retirada += delta_min
+            idx += 1
+            aux = aux.prox
 
     def desistir(self, dre):
-        """Remove o desistente pelo DRE e antecipa o horário de quem estava atrás dele."""
-        pos = next((i for i in range(1, len(self.fila) + 1) if self.fila[i].chave == dre), -1)
-        if pos == -1:
-            raise KeyError("Usuário não está na fila.")
-        self.fila.deleta(dre)
-        self._ajustar(-self.tempoMedio, pos)  # Quem estava atrás ganha o tempo de 1 atendimento
+        """
+        Item 5: Remove o usuário da fila e atualiza o contador de tempo
+        de todos os usuários que estavam após a posição removida.
+        """
+        pos, _ = self._buscar_posicao_e_no(dre)
+        if pos is None:
+            raise KeyError(f"Usuário com DRE '{dre}' não está na fila.")
 
-    def atender(self, atraso=0.0, faltou=False):
+        removido = self.fila.deleta(str(dre).strip())
+        # Quem estava após a posição deletada agora ocupa uma posição à frente
+        # e ganha 'tempoMedio' minutos de antecipação.
+        self._ajustar_a_partir_da_posicao(-self.tempoMedio, pos_inicial=pos)
+        return removido
+
+    def registrar_entrega(self, hora_real_entrega, faltou=False):
         """
-        Retira o primeiro da fila (FIFO) e recalcula o tempo dos demais:
-        - Se 'faltou=True': o próximo entra imediatamente (adianta todos em tempoMedio).
-        - Se houver 'atraso' (+ ou -): ajusta o relógio e a previsão de toda a fila.
+        Itens 6a e 6b:
+        - faltou=True (6b): usuário não apareceu; o próximo entra no lugar e os
+          demais têm o tempo de espera reduzido em tempoMedio.
+        - faltou=False (6a): compara hora_real_entrega com o horário previsto
+          de retirada do primeiro pedido e ajusta a fila para mais (atraso) ou
+          para menos (adiantamento).
         """
-        atendido = self.fila.desenfileirar()
+        if self.fila.estaVazia():
+            raise IndexError("Fila vazia (Underflow): não há pedidos para atender.")
+
+        pedido_atual = self.fila.desenfileirar()
+
         if faltou:
-            self._ajustar(-self.tempoMedio)
-        else:
-            self.horaAtual += self.tempoMedio + atraso
-            if atraso:
-                self._ajustar(atraso)
-        return atendido
+            self.horaAtual += self.tempoMedio
+            self._ajustar_a_partir_da_posicao(-self.tempoMedio, pos_inicial=1)
+            return {
+                "pedido": pedido_atual,
+                "status": "faltou",
+                "diferenca_min": -self.tempoMedio,
+                "hora_atual": Pedido._formatar_hora(self.horaAtual),
+            }
 
+        hora_real = float(hora_real_entrega)
+        diferenca = hora_real - pedido_atual.retirada
+        self.horaAtual = hora_real
 
+        # Atualiza os demais pedidos na fila de acordo com o atraso (> 0) ou adiantamento (< 0)
+        if diferenca != 0:
+            self._ajustar_a_partir_da_posicao(diferenca, pos_inicial=1)
+
+        return {
+            "pedido": pedido_atual,
+            "status": "atraso" if diferenca > 0 else ("adiantamento" if diferenca < 0 else "no_horario"),
+            "diferenca_min": round(diferenca, 2),
+            "hora_atual": Pedido._formatar_hora(self.horaAtual),
+        }
+
+    def exibir_contadores(self):
+        """Exibe o contador regressivo de todos os usuários atualmente na fila."""
+        if self.fila.estaVazia():
+            print("Fila vazia no momento.")
+            return
+        pos = 1
+        for pedido in self.fila:
+            print(f"  {pos}º -> {pedido.contador_texto(self.horaAtual)}")
+            pos += 1
 # ==============================================================================
 # 8. TESTE VISUAL DIRETO
 # ==============================================================================
@@ -1055,12 +1175,29 @@ if __name__ == "__main__":
 
     print("\n=== 3. FILA DO BANDEJÃO ===")
     
-    band = SistemaBandejao(tempoMedio=3.0, horaAtual=720.0)
-    band.entrar("111", "Ana")
-    band.entrar("222", "Bruno")
-    band.entrar("333", "Carla")
-    print("Fila inicial:", [str(x) for x in band.fila])
-    band.desistir("222")
-    print("Após Bruno desistir:", [str(x) for x in band.fila])
-    band.atender(atraso=5.0)
-    print("Após atendimento com 5 min de atraso:", [str(x) for x in band.fila])
+    print("\n=== 3. FILA DO BANDEJÃO ===")
+    band = SistemaBandejao(tempoMedio=3.0, horaAtual=720.0)  # 12:00, 3 min/pessoa
+
+# 3. Consulta prévia antes de entrar
+print("Prévia:", band.consultar_espera_previa())
+
+# 4. Entrada e contador regressivo
+band.entrar("101", "Ana")
+band.entrar("102", "Bruno")
+band.entrar("103", "Carla")
+print("Contador Bruno:", band.contador_regressivo("102"))
+
+# 5. Desistência de Ana (1º) -> Bruno e Carla são atualizados
+band.desistir("101")
+print("Após Ana desistir:")
+band.exibir_contadores()
+
+# 6b. Próximo usuário faltou -> antecipação para quem ficou na fila
+band.registrar_entrega(hora_real_entrega=band.horaAtual, faltou=True)
+print("Após falta:")
+band.exibir_contadores()
+
+# 6a. Atraso ou adiantamento na entrega real (ex.: entrega ocorreu 4 min após o previsto)
+pedido_restante = band.fila.frente()
+band.registrar_entrega(hora_real_entrega=pedido_restante.retirada + 4.0, faltou=False)
+print("Hora atual após atraso de 4 min:", Pedido._formatar_hora(band.horaAtual))
