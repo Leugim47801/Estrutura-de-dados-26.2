@@ -334,6 +334,6 @@ Estruturas Lineares/
 
 ## 5. Conclusão
 
-A hierarquia construída em `edl.py` e validada em `test_edl.py` cumpriu os requisitos de modelagem orientada a objetos, reaproveitamento de código e aplicação em três cenários distintos (índice invertido, editor geométrico e fila do bandejão). A centralização de invariantes e validações na classe base `EstruturaLinear` reduziu duplicação de código e facilitou o suporte a listas simples, duplas e duplas circulares, bem como às filas derivadas.
+A hierarquia construída cumpriu os requisitos de modelagem orientada a objetos, reaproveitamento de código e aplicação em três cenários distintos (índice invertido, editor geométrico e fila do bandejão). A centralização de invariantes e validações na classe base `EstruturaLinear` reduziu duplicação de código e facilitou o suporte a listas simples, duplas e duplas circulares, bem como às filas derivadas.
 
-O principal aprendizado do processo foi que a geração de código com apoio de IA até acelera a estruturação inicial, mas exige uma revisão crítica de casos limites, como invariantes de ponteiros em estruturas circulares, regras de domínio (como autointerseção geométrica ou recálculo de horários) e dos testes automatizados, para que cubram tanto caminhos corretos quanto falhas esperadas.
+O principal aprendizado no processo foi que a geração de código com apoio de IA até acelera a estruturação inicial, mas exige uma revisão crítica de casos limites, como invariantes de ponteiros em estruturas circulares, regras de domínio (como autointerseção geométrica ou recálculo de horários) e dos testes automatizados, para que cubram tanto caminhos corretos quanto falhas esperadas.
