@@ -6,8 +6,11 @@ O projeto foi estruturado de forma modular para separar as representações de a
   
   * **Camada de Dados Básicos (`No` e `Aresta`):** Utiliza `__slots__` para otimizar a alocação de memória. `No` armazena a chave identificadora, uma referência ao registro de dado (`dado`) e o atributo booleano `final` (para estados de aceitação em autômatos). `Aresta` encapsula `origem`, `destino`, `peso` e `rotulo`.
   * **Camada de Armazenamento (`Armazenamento` e subclasses):** Implementa o padrão *Strategy* por meio da classe abstrata `Armazenamento`, definindo uma interface única (`adicionar_vertice`, `adicionar_aresta`, `vizinhos`, `arestas`) para as quatro representações exigidas: `ListaArestas`, `ListaAdjacencia`, `MatrizAdjacencia` e `MatrizIncidencia`.
+    
   * **Camada de Abstração de Grafos (`GrafoBase`, `Grafo`, `Digrafo`, `Multigrafo` e `Hipergrafo`):** Define as regras topológicas de cada tipo de grafo (direção, laços, arestas paralelas e hiperarestas $n$-árias) e delega a persistência das ligações à estratégia de armazenamento instanciada, além de fornecer exportação gráfica via linguagem DOT (`para_dot`).
+    
   * **Camada de Algoritmos (`bfs`, `dfs`, `caminho`, `dijkstra`):** Funções independentes que consomem apenas o método `.vizinhos()` dos grafos, permitindo executar os mesmos percursos em todas as representações.
+    
   * **Camada de Aplicações e Benchmark:** Implementa os quatro cenários propostos no enunciado (rede de amizades, mapa de ruas ponderado, autômato finito para notação científica e diagrama MER via hipergrafo) e uma rotina de `benchmark` utilizando `time.perf_counter()` e `tracemalloc`.
     
 * **`test_grafos.py` (Suíte de Testes Automatizados):** Módulo dedicado construído com `unittest`, responsável por validar regras de restrição estrutural, tratamento de exceções, consistência entre armazenamentos e casos de borda das aplicações.
@@ -19,10 +22,15 @@ O projeto foi estruturado de forma modular para separar as representações de a
 ### 2.1. Estruturas de Dados Implementadas
 
 * **`GrafoBase` (Classe Base de Grafos Simples, Dígrafos e Multigrafos):** Mantém um dicionário `self.nos` mapeando chaves para objetos `No` em $O(1)$ e instancia dinamicamente a estrutura escolhida em `self.arm`. Valida regras antes da inserção de arestas (existência dos nós, bloqueio de laços quando `laco=False` e bloqueio de arestas paralelas quando `multi=False`).
+  
 * **`ListaArestas`:** Armazena os vértices em uma lista `_vertices` e todas as arestas sequencialmente em `_e`. É a estrutura mais simples para inserção ($O(1)$), porém exige varredura linear completa de todas as arestas para descobrir os vizinhos de um vértice.
+  
 * **`ListaAdjacencia`:** Utiliza um dicionário `_adj` que associa cada vértice a uma lista de tuplas `(destino, peso, rotulo)`. Em grafos não direcionados, insere a relação nas listas de ambos os vértices (exceto em laços, evitando duplicação). Oferece acesso direto em $O(1)$ à vizinhança de qualquer nó.
+  
 * **`MatrizAdjacencia`:** Mantém uma matriz quadrada $|V| \times |V|$ redimensionada dinamicamente conforme novos vértices são inseridos. Para suportar multigrafos sem perda de arestas paralelas, cada célula não nula armazena uma **lista** de pares `(peso, rotulo)` em vez de um único escalar.
+  
 * **`MatrizIncidencia`:** Mantém uma matriz $|V| \times |E|$ onde as linhas representam vértices e as colunas representam arestas. Em dígrafos, marca `-1` na origem, `+1` no destino e `2` em laços; em grafos não direcionados, marca `1` nas extremidades e `2` em laços.
+  
 * **`Hipergrafo` (`_HListaArestas`, `_HListaIncidencia`, `_HMatrizIncidencia`):** Estrutura especializada onde cada hiperaresta conecta um conjunto de $k \ge 2$ vértices simultaneamente, modelando relacionamentos binários, ternários e quaternários.
 
 ### 2.2. Descrição das Rotinas das Aplicações
