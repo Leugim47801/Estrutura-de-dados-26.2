@@ -28,22 +28,24 @@ Estruturas Lineares/
 * **Editor de Figuras Geométricas Planas (`FiguraPlana` e `EditorGeometrico`):** cada `FiguraPlana` armazena seus vértices `[x, y]` em uma `ListaEncadeadaDupla` (`circular=True` quando `fechada=True`). Valida ausência de cruzamento próprio via `_temCruzamento()`, calcula `perimetro()`, aplica `transladar()` e `escalar()` sobre todos os vértices ou sobre um intervalo `inicio..fim`, une polígonos removendo duas arestas em `concatenarFigura()` e extruda lados em `sweepLado()`. `EditorGeometrico` gerencia a coleção de figuras em uma `ListaEncadeadaDupla`, oferecendo `criarFigura`, `figura`, `removerFigura`, `perimetro`, `concatenar`, `carregarArquivo` (`.txt`/`.csv`) e `desenhar`.
 * **Fila do Bandejão (`Pedido` e `SistemaBandejao`):** mantém a fila em uma `FilaSimples` e calcula o horário previsto de retirada dinamicamente pela fórmula `horaAtual + posicao * tempoMedio`. Assim, `desistir(dre)` e `atender(atraso, faltou)` atualizam automaticamente as previsões dos demais usuários sem necessidade de recalcular campo por campo.
 
+
 ### 2.3. Tabela de Complexidade Assintótica (Tempo e Espaço)
 
 | Estrutura / Operação | Complexidade de Tempo (Melhor / Pior Caso) | Complexidade de Espaço Auxiliar | Observações |
 | :--- | :---: | :---: | :--- |
-| `insereNoInicio` / `insereNoFim` (Simples e Dupla) | $O(1)$ / $O(1)$ | $O(1)$ | Acesso direto a `inicio` e `fim`; inclui fechamento de ciclo na dupla circular quando aplicável. |
-| `deletaDoInicio` / `deletaDoFim` (Lista Dupla) | $O(1)$ / $O(1)$ | $O(1)$ | `fim.ant` permite remover o último nó em tempo constante. |
-| `deletaDoFim` (Lista Simples) | $O(1)$ / $O(n)$ | $O(1)$ | $O(1)$ se vazia ou com 1 elemento; $O(n)$ nos demais casos para localizar o penúltimo nó. |
-| `consultaPosicao` / `insereNaPosicao` / `deletaPosicao` | $O(1)$ / $O(n)$ | $O(1)$ | Percorre até `pos` (ou `pos - 1`) a partir de `inicio`. |
-| `consulta` / `consultaProximo` / `deleta` | $O(1)$ / $O(n)$ | $O(1)$ | Busca linear sequencial pela chave via `_nos()`. |
-| `concatenar` (Simples e Dupla) | $O(1)$ / $O(1)$ | $O(1)$ | Reaponta `fim.prox` e `inicio.ant` e zera os ponteiros da lista absorvida. |
-| `separar` / `inserirListaEntre` | $O(1)$ / $O(n)$ | $O(1)$ | Localiza o nó de corte/alvo em $O(n)$ e religa ponteiros em $O(1)$. |
-| `ordena` (*Bubble Sort* em nós vizinhos) | $O(n)$ / $O(n^2)$ | $O(1)$ | Melhor caso $O(n)$ quando já ordenada (parada por `not trocou`); pior caso $O(n^2)$. |
-| `IndiceInvertido.indexarArquivo` | $O(P \cdot V)$ / $O(P \cdot V)$ | $O(P + V)$ | Para $P$ ocorrências de palavras e $V$ palavras distintas, cada busca na lista simples custa até $O(V)$. |
-| `FiguraPlana.perimetro` / `transladar` / `escalar` | $O(k)$ / $O(k)$ | $O(1)$ (ou $O(k)$ em `escalar`) | $k$ é o número de vértices considerados na operação. |
-| `SistemaBandejao.horaRetirada` / `desistir` / `atender` | $O(1)$ / $O(n)$ | $O(1)$ | `desenfileirar` é $O(1)$; `horaRetirada` e `desistir` usam `_posicao`, que percorre até a posição do DRE em $O(n)$. |
-
+| `insereNoInicio` / `insereNoFim` (Simples e Dupla) | $O(1)$ / $O(1)$ | $O(1)$ | Acesso direto a `inicio` e `fim`; inclui `_fecharCiclo()` na dupla circular quando aplicável. |
+| `deletaDoInicio` / `deletaDoFim` (Lista Dupla) | $O(1)$ / $O(1)$ | $O(1)$ | `fim.ant` permite remover o último nó em tempo constante; libera o nó com `del`. |
+| `deletaDoFim` (Lista Simples) | $O(1)$ / $O(n)$ | $O(1)$ | $O(1)$ se vazia ou com 1 elemento; $O(n)$ nos demais casos para localizar o penúltimo nó (`_obterNo(tamanho - 1)`). |
+| `consultaPosicao` / `insereNaPosicao` / `deletaPosicao` | $O(1)$ / $O(n)$ | $O(1)$ | Percorre até `pos` (ou `pos - 1`) a partir de `inicio` via `_obterNo`. |
+| `consulta` / `consultaProximo` / `deleta` | $O(1)$ / $O(n)$ | $O(1)$ | Busca linear sequencial pela chave; `consultaProximo` retoma a busca a partir de `_ultimo_no`. |
+| `concatenar` (Lista Simples) | $O(1)$ / $O(1)$ | $O(1)$ | Reaponta `fim.prox` para `outra.inicio` e zera os ponteiros da lista absorvida. |
+| `separar` / `inserirListaEntre` (Lista Simples) | $O(1)$ / $O(n)$ | $O(1)$ | Localiza o nó de corte/alvo em $O(n)$ via `_obterNo` e religa ponteiros em $O(1)$. |
+| `ordena` (*Bubble Sort* em nós vizinhos) | $O(n)$ / $O(n^2)$ | $O(1)$ | Melhor caso $O(n)$ quando já ordenada (parada por `not trocou`); pior caso $O(n^2)$ com troca via `swap`. |
+| `IndiceInvertido.indexarArquivo` | $O(P \cdot V)$ / $O(P \cdot V)$ | $O(P + V)$ | Para $P$ ocorrências de palavras e $V$ palavras distintas, cada busca na lista simples custa até $O(V)$ e cada ocorrência é inserida no fim em $O(1)$. |
+| `FiguraPlana.perimetro` / `transladar` / `escalar` | $O(k)$ / $O(k)$ | $O(1)$ | $k$ é o número de vértices/arestas percorridos no intervalo `inicio..fim` (ou na figura toda). |
+| `FiguraPlana.concatenarFigura` / `sweepLado` | $O(1)$ / $O(n)$ | $O(1)$ (ou $O(m)$ no `sweepLado`) | Localiza as arestas em $O(n)$ e religa os ponteiros em $O(1)$; no `sweepLado`, cria $2(m-1)$ nós para uma trajetória de $m$ pontos. |
+| `SistemaBandejao.consultar_espera_previa` / `entrar` | $O(1)$ / $O(1)$ | $O(1)$ | Usa `len(self.fila) * self.tempoMedio` e enfileira no fim da `FilaSimples` em $O(1)$. |
+| `SistemaBandejao.contador_regressivo` / `desistir` / `registrar_entrega` | $O(1)$ / $O(n)$ | $O(1)$ | `desenfileirar` é $O(1)$; a busca por DRE (`_buscar_posicao_e_no`) e o ajuste por ponteiros (`_ajustar_a_partir_da_posicao`) percorrem os nós em $O(n)$. |
 ---
 
 ## 3. Problemas e Observações Durante o Desenvolvimento
@@ -232,6 +234,100 @@ Estruturas Lineares/
 * **Teste 3 — Visualização 2D em ASCII/ANSI:** validou-se a renderização de `renderAscii` antes e depois de `concatenarFigura` e `sweepLado`, conferindo os traços ortogonais, o destaque `'O'` nos vértices da segunda figura e a saída sem cores quando `cor="nenhuma"`.
 
 ---
+---
+
+### 4.4. Fila do Bandejão (`Pedido` e `SistemaBandejao`)
+
+#### Log de Iteração e Prompts
+* **Prompt utilizado (Iteração 1 — Implementação inicial da fila com `FilaSimples`):**
+  > Resolva o problema da fila do bandejão usando `FilaSimples`, permitindo estimativa de espera antes da entrada, entrada na fila, desistência com atualização dos posteriores e atendimento com atraso ou falta.
+
+* **Código bruto retornado pela IA (Iteração 1 — antes da refatoração):**
+  ```python
+  class Pedido:
+      def __init__(self, dre, nome, retiradaMin):
+          self.chave = dre
+          self.nome = nome
+          self.retirada = retiradaMin
+
+      def __str__(self):
+          h, m = int(self.retirada // 60) % 24, int(self.retirada % 60)
+          return f"[{self.chave} - {self.nome} | Retirada: {h:02d}:{m:02d}]"
+
+
+  class SistemaBandejao:
+      def __init__(self, tempoMedio=2.0, horaAtual=720.0):
+          self.fila = FilaSimples()
+          self.tempoMedio = tempoMedio
+          self.horaAtual = horaAtual
+
+      def _ajustar(self, delta, inicio=1):
+          for i in range(inicio, len(self.fila) + 1):
+              self.fila[i].retirada += delta
+
+      def desistir(self, dre):
+          pos = next((i for i in range(1, len(self.fila) + 1) if self.fila[i].chave == dre), -1)
+          if pos == -1:
+              raise KeyError("Usuário não está na fila.")
+          self.fila.deleta(dre)
+          self._ajustar(-self.tempoMedio, pos)
+  ```
+
+* **Prompt utilizado (Iteração 2 — Refatoração de `Pedido` e `SistemaBandejao` para atender todos os requisitos):**
+  > Implemente estimativa prévia antes de entrar, contador regressivo com minutos restantes, hora atual e hora para retirada, atualização após desistência e ajuste em atraso/adiantamento na entrega ou falta do usuário.
+
+* **Código refatorado (`Pedido` e `SistemaBandejao`):**
+  ```python
+  def contador_regressivo(self, dre):
+      pos, no = self._buscar_posicao_e_no(dre)
+      if no is None:
+          raise KeyError(f"Usuário com DRE '{dre}' não está na fila.")
+
+      pedido = no.dado
+      minutos_restantes = max(0.0, pedido.retirada - self.horaAtual)
+      return {
+          "dre": pedido.chave,
+          "nome": pedido.nome,
+          "posicao": pos,
+          "minutos_restantes": round(minutos_restantes, 2),
+          "hora_atual": Pedido._formatar_hora(self.horaAtual),
+          "hora_retirada": Pedido._formatar_hora(pedido.retirada),
+      }
+  ```
+
+#### Code Review Crítico
+* **Eficiência:**
+  * Inserir no fim (`enfileirar`) e remover no início (`desenfileirar`) na `FilaSimples` ocorrem em $O(1)$. Porém, na versão inicial, `_ajustar` chamava `self.fila[i]` dentro de um laço `for`, percorrendo a lista encadeada desde `inicio` a cada índice ($O(n^2)$).
+* **Complexidade:**
+  * Após a refatoração, `consultar_espera_previa()` opera em $O(1)$ usando `len(self.fila) * self.tempoMedio`, enquanto `_buscar_posicao_e_no` e `_ajustar_a_partir_da_posicao` percorrem os nós diretamente via ponteiros `prox` em $O(n)$.
+* **Segurança e Conformidade:**
+  * A versão inicial não disponibilizava o contador regressivo completo exigido no enunciado (`minutos_restantes`, `hora_atual` e `hora_retirada`), não validava `tempoMedio <= 0`, não impedia DRE duplicado na fila e não modelava a comparação entre horário previsto e `hora_real_entrega` para calcular atrasos e adiantamentos. Conforme o item 2 da especificação, a configuração de diferentes pratos foi mantida fora do escopo desta solução.
+
+#### Justificativa de Refatoração
+* **Tratamento de Exceções Obrigatórias:**
+  * **Problema inicial:** faltavam verificações para `tempoMedio <= 0` na criação do sistema, tentativa de enfileirar DRE já presente na fila e atendimento quando a fila está vazia.
+  * **Alteração realizada:** adicionaram-se `ValueError` para `tempoMedio <= 0` ou DRE duplicado, `KeyError` em `contador_regressivo` e `desistir` para DRE ausente, e `IndexError` em `registrar_entrega` quando a fila está vazia.
+* **Ajustes de Desempenho e Estrutura:**
+  * **Problema inicial:** o recálculo de horários usava indexação repetida `self.fila[i]` ($O(n^2)$) após remover o desistente.
+  * **Alteração realizada:** implementou-se `_ajustar_a_partir_da_posicao(delta_min, pos_inicial)`, que percorre a `FilaSimples` diretamente pelos ponteiros (`aux = aux.prox`) em um único passe $O(n)$, garantindo que todos os usuários posteriores à posição removida tenham seus horários antecipados.
+* **Refinamento dos Métodos Auxiliares:**
+  * **Alteração realizada:**
+    * Em `Pedido`: padronizou-se `_formatar_hora(minutos)` (aritmética inteira `HH:MM` sem dependências externas) e adicionou-se `contador_texto(hora_atual)` para exibir minutos restantes, hora atual e hora prevista de retirada.
+    * Em `SistemaBandejao`: criaram-se `consultar_espera_previa()` (estimativa antes da entrada), `contador_regressivo(dre)` (estado completo do contador após enfileirar), `registrar_entrega(hora_real_entrega, faltou=False)` (calculando `diferenca = hora_real - pedido_atual.retirada` para atrasos/adiantamentos e antecipando em `-tempoMedio` quando `faltou=True`) e `exibir_contadores()`.
+
+#### Evidência de Testes
+* **Teste 1 — Consulta prévia antes da entrada (`consultar_espera_previa`):** com `tempoMedio=3.0` e `horaAtual=720.0` (`12:00`), a consulta retornou `{'tamanho_fila': 0, 'tempo_espera_min': 0.0, 'hora_atual': '12:00', 'hora_retirada_estimada': '12:03'}`.
+* **Teste 2 — Enfileiramento e contador regressivo (`entrar` e `contador_regressivo`):** após enfileirar Ana (`101`), Bruno (`102`) e Carla (`103`), a consulta de Bruno retornou `{'dre': '102', 'nome': 'Bruno', 'posicao': 2, 'minutos_restantes': 6.0, 'hora_atual': '12:00', 'hora_retirada': '12:06'}`.
+* **Teste 3 — Desistência de usuário na fila (`desistir`):** após Ana (`101`) desistir, Bruno passou para a `1ª` posição (`Hora atual: 12:00 | Retirada: 12:03 | Restam: 3.0 min`) e Carla para a `2ª` (`Hora atual: 12:00 | Retirada: 12:06 | Restam: 6.0 min`).
+* **Teste 4 — Falta do usuário e atraso na entrega real (`registrar_entrega`):** na simulação com `faltou=True`, o sistema avançou para `12:03` e antecipou Carla para `Retirada: 12:03` (`Restam: 0.0 min`); em seguida, registrando a entrega real `4.0` minutos após o horário previsto, `horaAtual` foi atualizada para `12:07`.
+
+---
+
+## 5. Discussões, Melhorias Futuras e Conclusão
+
+### 5.1. Discussões e Melhorias para a Fila do Bandejão
+* **Configuração de pratos distintos (fora do escopo atual):** em uma evolução futura, cada `Pedido` pode armazenar o tipo de prato escolhido, associando tempos médios específicos por preparo em vez de um `tempoMedio` único para toda a fila.
+* **Política de tolerância e notificações:** para evitar oscilações constantes no aplicativo em pequenos atrasos ou adiantamentos, pode-se adotar uma margem de tolerância (por exemplo, $\pm 2$ minutos) antes de disparar o recálculo e a notificação aos usuários.
 
 ## 5. Conclusão
 
