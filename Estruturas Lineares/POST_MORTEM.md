@@ -1,11 +1,10 @@
 ## 1. Arquitetura e Divisão de Módulos
 
-O projeto foi organizado em um módulo principal de estruturas de dados lineares e aplicações (`edl.py`) e uma suíte de testes automatizados (`test_edl.py`), mantendo o código coeso, autocontido e com convenção de posições iniciando em `1` (`1` = primeiro item). A separação em camadas isola a lógica de encadeamento e ponteiros da regra de negócio de cada aplicação, permitindo que filas e aplicações consumam a interface das estruturas sem manipular nós diretamente.
+O projeto foi organizado em torno de `EstruturasLineares.py`, que reúne a hierarquia de estruturas lineares, as três aplicações práticas e uma pequena bateria de testes de vaidação com exemplos simples, acompanhado deste `POST_MORTEM.md`. A convenção de posições começa em `1` (`1` = primeiro item), e a separação em camadas isola a manipulação de ponteiros das regras de negócio de cada aplicação.
 
 ```text
-projeto_edl/
-├── edl.py          # Classe base abstrata, listas (simples, dupla, circular), filas e 3 aplicações
-├── test_edl.py     # Testes de casos de borda, exceções, circularidade, filas e aplicações
+Estruturas Lineares/
+├── EstruturasLineares.py          # Classe base abstrata, listas (simples, dupla, circular), filas e 3 aplicações
 └── POST_MORTEM.md
 ```
 
