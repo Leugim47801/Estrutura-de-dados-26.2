@@ -12,6 +12,8 @@ O projeto foi estruturado de forma modular para separar as representações de a
   * **Camada de Algoritmos (`bfs`, `dfs`, `caminho`, `dijkstra`):** Funções independentes que consomem apenas o método `.vizinhos()` dos grafos, permitindo executar os mesmos percursos em todas as representações.
     
   * **Camada de Aplicações e Benchmark:** Implementa os quatro cenários propostos no enunciado (rede de amizades, mapa de ruas ponderado, autômato finito para notação científica e diagrama MER via hipergrafo) e uma rotina de `benchmark` utilizando `time.perf_counter()` e `tracemalloc`.
+ 
+  * **Camada de Geração de Imagens:** Funções responsáveis por gerar a representação visual em jpg de Grafo, Digrafo, Multigrafo ou Hipergrafo.
     
 * **Testes automatizados:** asserts no bloco `__main__` de `Grafos.py` (rede de amigos, mapa de ruas, autômato nas 4 estruturas e nas duas configurações de estados finais, vizinhança do hipergrafo). *[Se o repositório tiver um arquivo `test_grafos.py` com `unittest`, descrevê-lo aqui e anexá-lo ao GitHub; ele não fazia parte dos arquivos revisados.]*
 
