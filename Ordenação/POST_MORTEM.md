@@ -95,7 +95,6 @@ O projeto é funcional (sem classes). As estruturas usadas são:
 
   Em memória (`list` + `sort`): 0,98 s e pico de ≈ 205 MB. Externo com buffer de 2 MB: 5,85 s e pico de ≈ 18 MB (inclui ≈ 9 MB do interpretador). Ou seja, trocou-se tempo por memória, como esperado.
 
-* **[PREENCHER — GRUPO]:** inclua aqui os resultados no **dataset real** (nome, tamanho em GB, RAM do computador, buffer usado, nº de runs, tempo).
 
 ---
 
@@ -175,7 +174,7 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** arquivo vazio gera `StopIteration`; linhas sem a coluna da chave passam sem aviso.
     
-  * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: `next(leitor, None)` e levantar `ValueError("arquivo vazio")`; contar linhas sem chave e avisar ao final).
+  * **Alteração realizada:** `next(leitor, None)` e levantar `ValueError("arquivo vazio")`; contar linhas sem chave e avisar ao final).
     
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** conversão `float()` repetida e perda de precisão em inteiros longos.
