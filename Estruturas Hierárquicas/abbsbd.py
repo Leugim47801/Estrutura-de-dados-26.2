@@ -1,4 +1,5 @@
 from collections import deque
+from datetime import datetime
 import os
 
 
@@ -18,9 +19,16 @@ class Registro:
         self.data_nascimento = str(data_nascimento).strip()
         self.campo_chave = campo_chave
 
+    # CORREÇÃO 2: a data é comparada como objeto date, não como string
+    @staticmethod
+    def normalizar_chave(campo, valor):
+        if campo == "data_nascimento" and isinstance(valor, str):
+            return datetime.strptime(valor.strip(), "%d/%m/%Y").date()
+        return valor
+
     def obter_chave(self, campo=None):
-        chave_alvo = campo if campo is not None else self.campo_chave
-        return getattr(self, chave_alvo)
+        campo = campo if campo is not None else self.campo_chave
+        return Registro.normalizar_chave(campo, getattr(self, campo))
 
     def __lt__(self, outro):
         if not isinstance(outro, Registro):
@@ -326,16 +334,19 @@ class GerenciadorArquivoSBD:
     def tamanho_linha_bytes(self):
         return self.TAM_CPF + self.TAM_NOME + self.TAM_DATA + self.TAM_FLAG + 4
 
+    # CORREÇÃO 1: cada campo é cortado e preenchido em BYTES, não em caracteres
+    def _campo_bytes(self, texto, tam):
+        b = str(texto).encode("utf-8")[:tam]
+        b = b.decode("utf-8", errors="ignore").encode("utf-8")  # não corta caractere ao meio
+        return b.ljust(tam)  # preenche com b" " até tam bytes
+
     def _formatar_linha(self, registro, deletado=False):
-        cpf_fmt = str(registro.cpf)[: self.TAM_CPF].ljust(self.TAM_CPF)
-        nome_fmt = str(registro.nome)[: self.TAM_NOME].ljust(self.TAM_NOME)
-        data_fmt = str(registro.data_nascimento)[: self.TAM_DATA].ljust(self.TAM_DATA)
-        flag_fmt = "D" if deletado else "A"
+        d = self.DELIMITADOR.encode("utf-8")
         return (
-            f"{cpf_fmt}{self.DELIMITADOR}"
-            f"{nome_fmt}{self.DELIMITADOR}"
-            f"{data_fmt}{self.DELIMITADOR}"
-            f"{flag_fmt}\n"
+            self._campo_bytes(registro.cpf, self.TAM_CPF) + d
+            + self._campo_bytes(registro.nome, self.TAM_NOME) + d
+            + self._campo_bytes(registro.data_nascimento, self.TAM_DATA) + d
+            + (b"D" if deletado else b"A") + b"\n"
         )
 
     def _parsear_linha(self, linha_texto):
@@ -360,7 +371,7 @@ class GerenciadorArquivoSBD:
         num_linha = self.contar_linhas() + 1
         linha_formatada = self._formatar_linha(registro, deletado=False)
         with open(self.caminho_arquivo, "ab") as f:
-            f.write(linha_formatada.encode("utf-8"))
+            f.write(linha_formatada)
         return num_linha
 
     def ler_linha(self, num_linha):
@@ -425,15 +436,19 @@ class CatalogoIndicesSBD:
     def inserir_registro(self, registro):
         """Insere no final do arquivo em O(1) e atualiza todas as ABBs ativas."""
         num_linha = self.arquivo.append_registro(registro)
+        # CORREÇÃO 1 (complemento): usa o registro como foi gravado (já truncado em bytes)
+        gravado = self.arquivo.ler_linha(num_linha)
         for campo, abb in self.indices.items():
-            chave_val = registro.obter_chave(campo)
-            abb.inserir(EntradaIndice(chave_val, num_linha))
+            abb.inserir(EntradaIndice(gravado.obter_chave(campo), num_linha))
         return num_linha
 
     def buscar_por_campo(self, campo, valor_chave):
         """Busca primeiro na ABB; se não achar, não consulta registros do arquivo."""
         if campo not in self.indices:
             raise KeyError(f"Índice para o campo '{campo}' não foi criado.")
+
+        # CORREÇÃO 2: a chave de busca passa pela mesma normalização da inserção
+        valor_chave = Registro.normalizar_chave(campo, valor_chave)
 
         abb = self.indices[campo]
         entrada = abb.buscar(valor_chave)
@@ -475,7 +490,8 @@ class CatalogoIndicesSBD:
         abb = self.indices[campo]
         entradas_ordenadas = abb.percurso_em_ordem()
 
-        with open(caminho_saida, "w", encoding="utf-8") as out:
+        # CORREÇÃO 1 (complemento): _formatar_linha agora devolve bytes -> modo "wb"
+        with open(caminho_saida, "wb") as out:
             for entrada in entradas_ordenadas:
                 for num_linha in entrada.linhas:
                     reg = self.arquivo.ler_linha(num_linha)
