@@ -1,14 +1,13 @@
 ## 1. Arquitetura e Divisão de Módulos
 
-O projeto implementa a **Ordenação Externa por MergeSort** (Tarefa 09) para ordenar um CSV maior que a memória disponível. A organização é:
+O projeto implementa a **Ordenação Externa por MergeSort** para ordenar um CSV maior que a memória disponível. A organização é:
 
 ```
 ordenacao_externa/
 ├── ordenacao_externa.py   # solução completa (módulo importável + linha de comando)
 ├── gerar_csv.py           # gerador de CSV sintético (chave "dre" embaralhada)
 ├── testar.py              # testes automáticos (comparam com sorted() em memória)
-├── POST_MORTEM.md         # este documento
-└── Relatorio_Tarefa09_Ordenacao_Externa.pdf
+└── POST_MORTEM.md         # este documento
 ```
 
 **Decisões de design:**
