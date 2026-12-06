@@ -174,16 +174,16 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** arquivo vazio gera `StopIteration`; linhas sem a coluna da chave passam sem aviso.
     
-  * **Alteração realizada:** `next(leitor, None)` e levantar `ValueError("arquivo vazio")`; contar linhas sem chave e avisar ao final).
+  * **Alteração realizada:** `next(leitor, None)` seguido de `ValueError("arquivo vazio (sem cabeçalho)")`, tanto em `gerar_runs` quanto em `ordenacao_externa`; `gerar_runs` agora conta as linhas sem a coluna-chave e `ordenacao_externa` emite um aviso em `stderr` ao final. Com isso, `main` mostra `Erro: arquivo vazio (sem cabeçalho)` em vez de um traceback.
     
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** conversão `float()` repetida e perda de precisão em inteiros longos.
     
-  * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: tentar `int()` antes de `float()`; manter a chave já convertida junto da linha, evitando reconverter).
+  * **Alteração realizada:** `extrair_chave` converte com `int()` quando o valor é inteiro (só dígitos, com sinal opcional) e usa `float()` apenas para decimais e expoentes; o teste `isdecimal()` evita pagar o custo de uma exceção no caminho dos inteiros.
     
 * **Refinamento dos Métodos Auxiliares:**
-  * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: parametrizar `OVERHEAD_POR_LINHA` e documentar que o limite de memória é aproximado).
-
+  * **Alteração realizada:** `tamanho_estimado`, `gerar_runs` e `ordenacao_externa` passaram a receber o parâmetro `overhead` (opção `--overhead` na linha de comando; o padrão continua `OVERHEAD_POR_LINHA = 120`), e a documentação do módulo informa que o limite de memória do buffer é aproximado.
+    
 #### Evidência de Testes
 * **Teste 1 — Muitos runs com buffer minúsculo:** 5.000 registros, buffer de 0,02 MB, ordem asc e desc, chave numérica. A saída foi igual a `sorted()` em memória. **OK.**
   
@@ -246,22 +246,29 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** não há tratamento de erro de I/O no merge (disco cheio, run removido). A exceção sobe até `ordenacao_externa`, onde o `finally` limpa os temporários.
     
-  * **Alteração realizada:** **[PREENCHER — GRUPO]** (ou justificar que o tratamento no nível superior é suficiente).
-    
+  * **Alteração realizada:** antido o tratamento no nível superior, com a justificativa: uma exceção de I/O dentro do merge sobe até `ordenacao_externa`, onde o `finally` apaga os temporários; tratá-la em cada merge só repetiria código sem mudar o resultado. O que faltava era a mensagem ao usuário, tratada em `main` (disco cheio e demais erros de E/S, ver 4.3) e verificada pela falha simulada do Teste 3 da seção 4.3.
 * **Ajustes de Desempenho e Estrutura:**
+  
   * **Problema inicial:** chave recalculada a cada iteração.
     
-  * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: calcular `ka`/`kb` uma vez ao ler cada linha e só recalcular a do lado que avançou).
+  * **Alteração realizada:** `merge_dois_runs` passou a calcular a chave de cada linha uma única vez, ao lê-la, mantendo `ka` e `kb` entre as iterações e recalculando só a do lado que avançou (a leitura com `next()` foi embutida no laço, sem função auxiliar, porque a chamada extra custava mais do que economizava).
     
 * **Refinamento dos Métodos Auxiliares:**
-  * **Alteração realizada:** **[PREENCHER — GRUPO]**
+  * **Alteração realizada:** os dois laços finais de `merge_dois_runs` (quando um dos runs acaba) foram substituídos por `writerow` do item pendente e `writerows` do restante do arquivo, mais curtos; a função também ganhou o parâmetro opcional `cabecalho`, usado pelo merge final, e a docstring foi atualizada.
 
 #### Evidência de Testes
 * **Teste 1 — Estabilidade com chaves repetidas:** 3.000 registros com chaves de 0 a 9 (muitos empates), buffer minúsculo. A ordem relativa dos empates foi mantida. **OK.**
   
 * **Teste 2 — Escala:** 300.000 registros, buffer de 2 MB (23 runs, 22 merges), ordem asc por `dre` e desc por `nota`. Resultados corretos. **OK.**
   
-* **Teste 3 — Benchmark antes/depois da refatoração:** **[PREENCHER — GRUPO]** (rodar o benchmark com o `merge_dois_runs` original e com o refatorado, e comparar o tempo).
+* **Teste 3 — Benchmark antes/depois da refatoração:** `python benchmark.py` (500.000 registros sintéticos, 11,4 MB, chave `dre`, Python 3.12.3; menor tempo de 3 repetições):
+
+| Buffer (MB) | Original (s) | Refatorado (s) | Variação |
+| :---: | :---: | :---: | :---: |
+| 0,5 | 3,95 | 3,89 | +2% |
+| 2 | 3,27 | 3,39 | −4% |
+| 8 | 2,81 | 2,43 | +14% |
+| 64 | 2,30 | 2,27 | +1% |
 
 ---
 
@@ -323,22 +330,22 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 * **Tratamento de Exceções Obrigatórias:**
   * **Problema inicial:** saída parcial deixada em caso de falha; erro de disco cheio sem mensagem clara.
   * 
-  * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: escrever primeiro em arquivo temporário e renomear com `os.replace` só no sucesso).
+  * **Alteração realizada:** o resultado passou a ser montado em `saida_parcial.csv`, dentro da pasta temporária, e só é colocado no destino com `os.replace` (troca atômica) depois que tudo terminou; se algo falhar, o destino anterior fica intacto e o `finally` apaga os temporários. Em `main`, o erro de disco cheio (`ENOSPC`) agora mostra `Erro: disco cheio. Libere espaço ou use --tmp-dir com outra pasta/disco.`, e os demais erros de E/S aparecem como `Erro de E/S: ...`.
     
 * **Ajustes de Desempenho e Estrutura:**
   * **Problema inicial:** cópia final do último run (+1 passada de I/O).
     
-  * **Alteração realizada:** **[PREENCHER — GRUPO]** (sugestão: `os.replace(final, saida)` com o cabeçalho já embutido, e parâmetro `--tmp-dir`).
+  * **Alteração realizada:** o cabeçalho passou a ser gravado pelo próprio merge final (parâmetro `cabecalho` de `mergesort_externo`/`merge_dois_runs`, repassado só ao nível mais alto da recursão), e o run final é movido para o destino com `os.replace`, eliminando o `copyfileobj` e a passada extra de I/O. Foi adicionada a opção `--tmp-dir` para colocar os runs em outro disco. Caso especial: com 0 ou 1 run não há merge; então o cabeçalho é gravado e o único run é copiado (arquivo pequeno, que cabe no buffer).
     
 * **Refinamento dos Métodos Auxiliares:**
-  * **Alteração realizada:** **[PREENCHER — GRUPO]**
+  * **Alteração realizada:** nova função auxiliar `_publicar(parcial, saida)`, que usa `os.replace` e, se a pasta temporária estiver em outro disco (onde a troca atômica não é possível), recorre a `shutil.copyfile`. `ordenacao_externa` ganhou os parâmetros `tmp_dir` e `overhead`, e o aviso de linhas sem chave é emitido em `stderr`.
 
 #### Evidência de Testes
 * **Teste 1 — Sem temporários residuais:** `testar.py` verifica, após cada caso, que nenhuma pasta `runs_*` permaneceu. **OK nos 8 casos.**
   
 * **Teste 2 — Comparação de memória:** mesmo arquivo de 500.000 registros. Em memória: pico ≈ 205 MB; externo com buffer de 2 MB: pico ≈ 18 MB. **Memória limitada pelo buffer, como projetado.**
   
-* **Teste 3 — Falha no meio da execução:** **[PREENCHER — GRUPO]** (simular erro e verificar que não sobram temporários).
+* **Teste 3 — Falha no meio da execução: o teste substitui `merge_dois_runs` por uma versão que lança `OSError(ENOSPC)` (disco cheio) no 2º merge, com um arquivo de saída anterior já existente. Verifica (a) que a exceção sobe, (b) que nenhuma pasta `runs_*` sobra e (c) que a saída anterior permanece intacta. **Código bruto:** (a) e (b) **OK**, pois o `finally` já limpava os temporários, mas (c) **FALHOU**: o arquivo de saída tinha sido truncado antes do merge. **Refatorado: OK nos três.**
 
 ---
 
@@ -347,5 +354,3 @@ Ferramenta: **Claude (Anthropic)**.Os trechos abaixo são os devolvidos pela IA,
 A solução ordenou arquivos muito maiores que o buffer usando memória constante, e o resultado foi idêntico ao da ordenação em memória (`sorted()`) em todos os testes automáticos, em ambas as ordens, com chaves numéricas, textuais e repetidas e casos de borda. A complexidade de tempo é $O(N \log N)$, a de memória é $O(M)$ e o uso de disco é de ≈ 2N. Os benchmarks confirmaram a análise teórica $O(N \log R)$: reduzir o buffer de 64 MB para 0,5 MB aumentou o número de runs de 2 para 151 e o tempo total de 3,4 s para 7,1 s. Em troca, o pico de memória caiu de ≈ 205 MB para ≈ 18 MB.
 
 **Impacto da revisão crítica sobre o código da IA.** A IA gerou uma solução funcional e correta na primeira iteração, já evitando erros clássicos (comparação numérica como texto, merge instável, esquecimento de temporários). A revisão crítica, porém, encontrou **ineficiências reais** (chave recalculada no merge, cópia final do último run) e **falhas de robustez** (arquivo vazio gera `StopIteration`, perda de precisão em inteiros longos, saída parcial em caso de erro). Esses pontos mostram que código gerado por IA que "passa nos testes" ainda precisa de revisão humana: os testes iniciais não cobriam o arquivo vazio, por exemplo.
-
-**Aprendizados da equipe:** [PREENCHER — GRUPO: descreva o que aprenderam sobre ordenação externa, runs, merge de arquivos, e sobre revisar código de IA].
